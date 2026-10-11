@@ -73,6 +73,13 @@ class CMavlinkMessageHandler {
             c_mavlinkMessage.relative_alt
         );
 
+        v_vehicle.m_relAltM = c_mavlinkMessage.relative_alt / 1000.0;
+        v_vehicle.m_velNED = {
+            n: c_mavlinkMessage.vx / 100.0,
+            e: c_mavlinkMessage.vy / 100.0,
+            d: c_mavlinkMessage.vz / 100.0
+        };
+
         js_eventEmitter.fn_dispatch(js_event.EVT_VEHICLE_POS_CHANGED, v_vehicle);
     }
 

@@ -525,16 +525,8 @@ class c_ArduVehicles extends Vehicle {
      * Apply actions depends on Servo Status
      */
     fn_applyServos() {
-
-        // Note: You can read Servo status here and take actions.
-        // if (this.m_servoValues[SERVO_NO_9] > 1500)
-        // {
-
-        // }
-        // else
-        // {
-
-        // }
+        const rig = this.world && this.world.m_scene_env && this.world.m_scene_env.m_physicsRig;
+        if (rig) rig.fn_onServo(this, this.m_servoValues);
     }
 
 

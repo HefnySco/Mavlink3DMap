@@ -19,6 +19,7 @@ import SimObject from '../js_object.js';
 import { DeWorldClient } from '../world/de_world_client.js';
 import { DeRenderCameras } from '../world/de_render_cameras.js';
 import { fn_makeWorldConverter } from '../world/de_geo.js';
+import { DePhysicsRig } from '../world/de_physics_rig.js';
 import { EVENTS as js_event } from '../js_eventList.js';
 import { js_eventEmitter } from '../js_eventEmitter.js';
 
@@ -48,6 +49,7 @@ export class CDeWorldScene extends CBaseScene {
         this.m_renderMode = renderMode || null;
         this.m_sinkUrl = sinkUrl || null;
         this.m_renderFarm = null;
+        this.m_physicsRig = new DePhysicsRig(this);
         this.m_converter = null;          // built on hello.origin
         this.m_hello = null;
         this.m_entities = new Map();      // id -> visual record
@@ -74,6 +76,7 @@ export class CDeWorldScene extends CBaseScene {
 
         this.m_client.fn_onHello = (m) => this._onHello(m);
         this.m_client.fn_onTick = (m) => this._onTick(m);
+        this.m_client.fn_onCmd = (m) => this.m_physicsRig.fn_onCmd(m);
         this.m_client.fn_onConnectionChange = (c) => {
             this.m_connState = c;
             this._hudUpdateStatus();
@@ -137,6 +140,7 @@ export class CDeWorldScene extends CBaseScene {
         this.homeLng = originLng;
 
         this._buildObstacles(msg.obstacles || []);
+        this.m_physicsRig.fn_onHello(msg);
         this._buildAreas(msg.areas || {});
         for (const e of (msg.entities || [])) {
             this._hudAddEntity(e.id, e.cls);
@@ -155,6 +159,7 @@ export class CDeWorldScene extends CBaseScene {
 
     _onTick(msg) {
         if (!this.m_converter) return;
+        this.m_physicsRig.fn_onTick(msg);
         const now = performance.now();
         for (const e of (msg.entities || [])) {
             this._updateEntity(e, now);
@@ -174,6 +179,7 @@ export class CDeWorldScene extends CBaseScene {
 
     _onFrame() {
         if (!this.m_converter) return;
+        this.m_physicsRig.fn_onFrame();
         const now = performance.now();
         for (const rec of this.m_entities.values()) {
             if (!rec.hasPos) continue;
