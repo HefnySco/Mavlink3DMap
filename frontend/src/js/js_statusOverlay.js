@@ -137,7 +137,8 @@ class CStatusOverlay {
         this.fn_show(PHASE.POSE, '');
     }
 
-    onVehiclePos = (p_vehicle) => {
+    // js_eventEmitter.fn_dispatch calls callback(listener, data): first arg is this overlay.
+    onVehiclePos = (p_me, p_vehicle) => {
         if (p_vehicle && p_vehicle.m_hasPose && this.m_phase !== PHASE.READY && this.m_visible) {
             this.fn_hideSoon();
         }
