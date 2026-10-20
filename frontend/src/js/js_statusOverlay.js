@@ -20,6 +20,7 @@ const PHASE = Object.freeze({
     LOADING: 'loading',
     CONNECTING: 'connecting',
     WAITING: 'waiting',
+    POSE: 'pose',
     READY: 'ready',
     ERROR: 'error',
 });
@@ -28,6 +29,7 @@ const PHASE_LABEL = Object.freeze({
     [PHASE.LOADING]: 'Mavlink3D loading...',
     [PHASE.CONNECTING]: 'Connecting to ws://127.0.0.1:8811...',
     [PHASE.WAITING]: 'Waiting for MAVLink traffic...',
+    [PHASE.POSE]: 'Waiting for EKF / first valid position...',
     [PHASE.READY]: 'Ready',
     [PHASE.ERROR]: 'Connection error - reconnecting...',
 });
@@ -80,6 +82,7 @@ class CStatusOverlay {
         this.m_textEl = text;
 
         js_eventEmitter.fn_subscribe(js_event.EVT_VEHICLE_ADDED, this, this.onVehicleAdded);
+        js_eventEmitter.fn_subscribe(js_event.EVT_VEHICLE_POS_CHANGED, this, this.onVehiclePos);
 
         this.fn_render();
     }
@@ -89,6 +92,7 @@ class CStatusOverlay {
         this.m_mounted = false;
 
         js_eventEmitter.fn_unsubscribe(js_event.EVT_VEHICLE_ADDED, this);
+        js_eventEmitter.fn_unsubscribe(js_event.EVT_VEHICLE_POS_CHANGED, this);
 
         if (this.m_hideTimer) {
             clearTimeout(this.m_hideTimer);
@@ -129,7 +133,14 @@ class CStatusOverlay {
 
     onVehicleAdded = () => {
         this.m_unitCount++;
-        this.fn_hideSoon();
+        // Vehicle exists but has no valid pose yet: keep a waiting overlay.
+        this.fn_show(PHASE.POSE, '');
+    }
+
+    onVehiclePos = (p_vehicle) => {
+        if (p_vehicle && p_vehicle.m_hasPose && this.m_phase !== PHASE.READY && this.m_visible) {
+            this.fn_hideSoon();
+        }
     }
 
     fn_show(phase, detail = '') {

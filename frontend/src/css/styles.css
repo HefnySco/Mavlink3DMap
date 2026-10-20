@@ -581,6 +581,7 @@ body.home-body {
 .mav3d_status_loading    .mav3d_status_dot { background: #0af; }
 .mav3d_status_connecting .mav3d_status_dot { background: #ff0; }
 .mav3d_status_waiting    .mav3d_status_dot { background: #ff0; }
+.mav3d_status_pose       .mav3d_status_dot { background: #fa0; }
 .mav3d_status_ready      .mav3d_status_dot { background: #0f0; }
 .mav3d_status_ready      { background: rgba(0, 80, 0, .55); }
 .mav3d_status_error      .mav3d_status_dot { background: #f33; }

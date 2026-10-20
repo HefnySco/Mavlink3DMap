@@ -235,6 +235,8 @@ class SimObject {
         this.m_Mesh.setRotationFromQuaternion(this.v_qt);
 
         const { x, y, z } = this.fn_translateXYZ();
+        // Vehicles expose m_hasPose; hide the mesh until the first valid pose.
+        this.m_Mesh.visible = (this.m_hasPose !== false);
         this.m_Mesh.position.set(x, y, z);
         this.m_Mesh.scale.x = this.m_scale.x;
         this.m_Mesh.scale.y = this.m_scale.y;

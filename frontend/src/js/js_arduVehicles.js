@@ -43,6 +43,9 @@ class c_ArduVehicles extends Vehicle {
         this.m_homeAlt = 0;
 
         this.m_zero_set = false;
+        // false until the first valid GLOBAL_POSITION_INT (non 0,0 fix); the
+        // mesh stays hidden and the status overlay shows a waiting pill.
+        this.m_hasPose = false;
         this.world = null;  // Reference to C_World
     }
 
@@ -97,6 +100,7 @@ class c_ArduVehicles extends Vehicle {
         if (this.m_homeLat === 0.0 && this.m_homeLng === 0.0) {
             this.fn_setHomeLatLngAlt(lat, lng, alt_abs - alt_res); // create an initial home locaion.
         }
+        if (lat !== 0 || lng !== 0) this.m_hasPose = true;
         this.mGpsLocation.lat = lat / 1e7; // Convert from 1e7 degrees to degrees
         this.mGpsLocation.lng = lng / 1e7;
         this.mGpsLocation.alt = alt_res / 1000; // Convert from mm to meters
@@ -288,6 +292,8 @@ class c_ArduVehicles extends Vehicle {
 
     // Override
     fn_translateXYZ() {
+        // No valid pose yet: do not report a drone parked at the origin.
+        if (!this.m_hasPose) return { x: 0, y: 0, z: 0 };
         return this.fn_getLocalPositionFromLatLng();
     }
 
