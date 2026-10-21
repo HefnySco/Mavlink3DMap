@@ -125,7 +125,7 @@ class c_ArduVehicles extends Vehicle {
 
 
     fn_getLocalPositionFromLatLng() {
-        // DroneEngage world scene (?world=): the scene owns the shared
+        // world-stream world scene (?world=): the scene owns the shared
         // reference frame (hello.origin + harness flat-earth formula).
         // null = frame not ready yet (no hello) - fall through to the
         // home-relative path so the drone still tracks its GPS.

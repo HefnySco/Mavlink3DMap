@@ -1,10 +1,10 @@
 /* ********************************************************************************
- *  de_render_cameras.js - DroneEngage rendered-camera farm (P5-15)
+ *  render_cameras.js - world-stream rendered-camera farm (P5-15)
  *
  *  ?world=ws://...&render=cameras turns the world scene into a headless
  *  camera farm instead of a viewer: for every hello.units[*].camera a
  *  THREE.PerspectiveCamera rig renders the scene from the unit's live
- *  MAVLink pose through the world's lens and mount (de_frame_meta mount
+ *  MAVLink pose through the world's lens and mount (frame_meta mount
  *  matrix - same rays as the harness geo model), the frame goes out as
  *  [32-byte header][JPEG] on the render sink socket, and every
  *  ID_PASS_EVERY frames a quarter-res ID pass recolours truth entities
@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import {
     packFrameHeader, drawStrip, mountThreeMatrix, expectedHfovDeg,
     STREAM_COLOR, STREAM_ID_PASS, FRAME_HEADER_BYTES,
-} from './de_frame_meta.js';
+} from './frame_meta.js';
 
 const ID_PASS_EVERY = 5;              // every Kth colour frame (D5)
 const ID_PASS_SCALE = 4;              // 1/4 resolution
@@ -33,7 +33,7 @@ function idColor(i) {
     return new THREE.Color(0x202020 | ((h & 0x7f7f7f) << 1) >>> 0);
 }
 
-export class DeRenderCameras {
+export class RenderCameras {
     constructor(worldInstance, worldScene, streamClient, sinkUrl) {
         this.world = worldInstance;
         this.scene = worldScene;

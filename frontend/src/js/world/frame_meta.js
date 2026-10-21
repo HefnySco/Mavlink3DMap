@@ -1,7 +1,7 @@
 /* ********************************************************************************
- *  DroneEngage world render - frame metadata helpers (P5-15)
+ *  world-stream world render - frame metadata helpers (P5-15)
  *
- *  Pure functions shared by the render client (de_render_cameras.js)
+ *  Pure functions shared by the render client (render_cameras.js)
  *  and the node tests: the 32-byte binary frame header that rides in
  *  front of every JPEG on the render sink socket, the 16-cell frame
  *  number strip drawn into the image's bottom rows (the latency probe

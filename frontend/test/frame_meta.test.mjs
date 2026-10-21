@@ -1,4 +1,4 @@
-// de_frame_meta helpers - node --test. The mount-matrix check ports the
+// frame_meta helpers - node --test. The mount-matrix check ports the
 // harness geo_ray_body/geo_ray_ned formulas and proves the browser rig
 // renders the same rays (the P5-15 premise: pixels see exactly what the
 // world model's lens describes).
@@ -9,7 +9,7 @@ import {
     packFrameHeader, unpackFrameHeader, drawStrip, readStrip,
     rot3, mountBodyMatrix, mountThreeMatrix, expectedHfovDeg,
     FRAME_HEADER_BYTES, STRIP_CELLS, STRIP_ROWS,
-} from '../src/js/world/de_frame_meta.js';
+} from '../src/js/world/frame_meta.js';
 
 const rad = (d) => d * Math.PI / 180;
 const mul3 = (a, b) => {

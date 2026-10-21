@@ -1,5 +1,5 @@
 /* ********************************************************************************
-*   Physics rig (TASK P5-16) - wraps de_physics.js for the world scene.
+*   Physics rig (TASK P5-16) - wraps physics_core.js for the world scene.
 *
 *   - releases: `cmd payload_release` from the stream (stub provider) and
 *     the real gripper servo (hello.units[*].payload.servo / release_pwm)
@@ -10,14 +10,14 @@
 *********************************************************************************** */
 
 import * as THREE from 'three';
-import { PhysicsWorld, fn_windVector } from '../physics/de_physics.js';
+import { PhysicsWorld, fn_windVector } from '../physics/physics_core.js';
 
 const TICK_S = 0.1;
 const RELEASE_DEDUPE_S = 2.0;
 const RELEASE_PWM_TOL = 50;
 const DEFAULT_PAYLOAD = { mass_kg: 1.0, shape: 'sphere', size_m: 0.2 };
 
-export class DePhysicsRig {
+export class PhysicsRig {
 
     constructor(p_scene) {
         this.m_scene = p_scene;

@@ -1,5 +1,5 @@
 /* ********************************************************************************
-*   DroneEngage world frame - flat-earth lat/lng <-> Three.js (x,z)
+*   world-stream world frame - flat-earth lat/lng <-> Three.js (x,z)
 *
 *   This MUST match the simulation harness bit for bit
 *   (droneengage_simulation_land engine/geo_projection.py):

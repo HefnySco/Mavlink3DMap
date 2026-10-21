@@ -11,7 +11,7 @@ import './js/js_camera.js';
 import { CGrassScene } from './js/scenes/js_green_scene.js';
 import { C3DMapScene } from './js/scenes/js_3d_real_blank.js';
 import {CFlatMapScene} from './js/scenes/js_map_box_scene.js';
-import { CDeWorldScene } from './js/scenes/js_de_world_scene.js';
+import { CWorldStreamScene } from './js/scenes/js_world_stream_scene.js';
 import { getStoredViewCount } from './js/js_storage.js';
 import { js_statusOverlay } from './js/js_statusOverlay.js';
 
@@ -99,14 +99,14 @@ async function initWorld() {
 
     
     let scene;
-    // ?world=ws://127.0.0.1:<port> selects the DroneEngage world
+    // ?world=ws://127.0.0.1:<port> selects the world-stream world
     // viewer (harness de.worldstream/1 feed); &render=cameras makes it
     // the headless render farm feeding v4l2 sinks (P5-15); &sink=
     // overrides the frame socket. Without `world` the sceneType logic
     // below is unchanged
     const worldStreamUrl = getQueryParam('world');
     if (worldStreamUrl) {
-        scene = new CDeWorldScene(c_world, worldStreamUrl,
+        scene = new CWorldStreamScene(c_world, worldStreamUrl,
                                   getQueryParam('render'),
                                   getQueryParam('sink'));
     } else if (sceneType === 'realmap') {

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* ********************************************************************************
- *  render_sink.js - DroneEngage world render sink (P5-15)
+ *  render_sink.js - world-stream world render sink (P5-15)
  *
  *  One WebSocket, N virtual cameras. The Mavlink3DMap render client
  *  (frontend ?world=...&render=cameras) sends binary frames:
- *  [32-byte de_frame_meta header][JPEG]. Frames with stream_id 0 are
+ *  [32-byte frame_meta header][JPEG]. Frames with stream_id 0 are
  *  demuxed per unit_idx into one ffmpeg per unit writing to that
  *  unit's v4l2loopback device; stream_id 1 (ID pass) is counted and
  *  dropped - the world stream carries its truth rows.
@@ -53,7 +53,7 @@ for (const u of map.units || []) {
 console.error(`render_sink: ${units.size} unit devices on ws :${wsPort}`);
 
 function unpackHeader(buf) {
-    // same layout as frontend/src/js/world/de_frame_meta.js
+    // same layout as frontend/src/js/world/frame_meta.js
     return {
         unit_idx: buf.readUInt16LE(0),
         stream_id: buf.readUInt16LE(2),

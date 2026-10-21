@@ -1,5 +1,5 @@
 /* ********************************************************************************
-*   DroneEngage world scene (TASK-P5-14)
+*   world-stream world scene (TASK-P5-14)
 *
 *   Selected by ?world=ws://127.0.0.1:<stream_port> - connects to the
 *   simulation harness de.worldstream/1 feed and draws the world the
@@ -16,10 +16,10 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { CBaseScene } from './js_base_scene.js';
 import SimObject from '../js_object.js';
-import { DeWorldClient } from '../world/de_world_client.js';
-import { DeRenderCameras } from '../world/de_render_cameras.js';
-import { fn_makeWorldConverter } from '../world/de_geo.js';
-import { DePhysicsRig } from '../world/de_physics_rig.js';
+import { WorldClient } from '../world/world_client.js';
+import { RenderCameras } from '../world/render_cameras.js';
+import { fn_makeWorldConverter } from '../world/geo.js';
+import { PhysicsRig } from '../world/physics_rig.js';
 import { EVENTS as js_event } from '../js_eventList.js';
 import { js_eventEmitter } from '../js_eventEmitter.js';
 
@@ -40,16 +40,16 @@ const STATE_RING_COLORS = {
     unseen: 0x666666, seen: 0x33cc66, miss: 0xddaa33, occluded: 0xdd4444,
 };
 
-export class CDeWorldScene extends CBaseScene {
+export class CWorldStreamScene extends CBaseScene {
     constructor(worldInstance, streamUrl, renderMode, sinkUrl) {
         super(worldInstance, { tileRange: 0 });
-        this.m_client = new DeWorldClient(streamUrl);
+        this.m_client = new WorldClient(streamUrl);
         // P5-15: 'cameras' turns this scene into the headless render
         // farm (frames to the v4l2 sink) instead of a viewer
         this.m_renderMode = renderMode || null;
         this.m_sinkUrl = sinkUrl || null;
         this.m_renderFarm = null;
-        this.m_physicsRig = new DePhysicsRig(this);
+        this.m_physicsRig = new PhysicsRig(this);
         this.m_converter = null;          // built on hello.origin
         this.m_hello = null;
         this.m_entities = new Map();      // id -> visual record
@@ -91,10 +91,10 @@ export class CDeWorldScene extends CBaseScene {
         this._buildHud();
         // a robot-registered driver object gives the scene a per-frame
         // hook (10 Hz ticks -> render-rate interpolation)
-        const driver = new SimObject('de_world_driver');
+        const driver = new SimObject('world_stream_driver');
         driver.fn_addMesh(new THREE.Group());
         driver.fn_setAnimate(() => this._onFrame());
-        this.world.fn_addRobot('de_world_driver', driver);
+        this.world.fn_addRobot('world_stream_driver', driver);
         this.world.v_scene.add(driver.fn_getMesh());
         this.m_client.fn_connect();
     }
@@ -149,7 +149,7 @@ export class CDeWorldScene extends CBaseScene {
         // AND keeps the viewer chrome on
         if ((this.m_renderMode === 'cameras' || this.m_renderMode === 'full')
                 && !this.m_renderFarm) {
-            this.m_renderFarm = new DeRenderCameras(
+            this.m_renderFarm = new RenderCameras(
                 this.world, this, this.m_client, this.m_sinkUrl);
             this.m_renderFarm.fn_start(msg);
         }

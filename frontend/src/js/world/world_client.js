@@ -7,7 +7,7 @@
 *   Unknown frame `t` values are ignored - additive protocol evolution.
 *********************************************************************************** */
 
-export class DeWorldClient {
+export class WorldClient {
 
     constructor(p_url) {
         this.m_url = p_url;

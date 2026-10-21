@@ -1,11 +1,11 @@
 /* ********************************************************************************
-*   de_physics - DOM-free rigid-body core for payload drops and vehicle
+*   physics_core - DOM-free rigid-body core for payload drops and vehicle
 *   collision proxies (TASK P5-16).
 *
 *   cannon-es only (no three.js, no window): the same module runs in the
 *   viewer and under `node tools/physics_selftest.mjs`.
 *
-*   Frame: x = north, y = up, z = east (the viewer frame, see de_geo.js).
+*   Frame: x = north, y = up, z = east (the viewer frame, see geo.js).
 *   Ground is the plane y = 0 (terrain contact is P5-17).
 *
 *   Time: the world advances on SCENARIO time. advanceTo(t_s) steps a fixed

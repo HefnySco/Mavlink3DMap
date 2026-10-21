@@ -1,4 +1,4 @@
-/* node --test test/de_geo.test.mjs
+/* node --test test/geo.test.mjs
  *
  * P5-14 gate: the viewer's lat/lng <-> (x,z) conversion must match the
  * simulation harness formula (engine/geo_projection.py) within 1 mm
@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fn_makeWorldConverter, M_PER_DEG_LAT } from '../src/js/world/de_geo.js';
+import { fn_makeWorldConverter, M_PER_DEG_LAT } from '../src/js/world/geo.js';
 
 // the harness reference, restated here - geo_latlng_to_ne /
 // geo_offset_to_latlng evaluated at the reference latitude

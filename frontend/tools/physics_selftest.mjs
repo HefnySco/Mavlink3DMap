@@ -4,7 +4,7 @@
  */
 import {
     PhysicsWorld, G_MPS2, AIR_RHO, DEFAULT_DT, fn_windVector
-} from '../src/js/physics/de_physics.js';
+} from '../src/js/physics/physics_core.js';
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -166,7 +166,7 @@ const NO_DRAG = { mass_kg: 1, shape: 'sphere', size_m: 0.2, cd: 0, area_m2: 0 };
 }
 
 // 9. D2: frame rate does not move the fall time. Drive the world the
-//    way DePhysicsRig does - 10 Hz stream ticks advance to tick t_s, each
+//    way PhysicsRig does - 10 Hz stream ticks advance to tick t_s, each
 //    rendered frame advances to tick t_s + min(0.1, time since tick) -
 //    at 60 fps and at a throttled 5 fps; fall_s must agree within 1 %.
 {
