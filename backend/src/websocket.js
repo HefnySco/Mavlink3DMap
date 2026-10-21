@@ -22,6 +22,14 @@ exports.connect = function (host, port) {
 
 
 
+// stop listening and drop every client (tests, clean shutdown)
+exports.close = function (done) {
+    connectedClients.forEach(function (client) { try { client.terminate(); } catch (e) { } });
+    connectedClients.clear();
+    if (wsS) { wsS.close(done); wsS = undefined; }
+    else if (done) done();
+}
+
 exports.onMessageReceived = undefined;
 
 

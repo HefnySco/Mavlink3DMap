@@ -46,6 +46,7 @@
     "README.md"
   ],
   "scripts": {
+    "test": "node --test test/*.test.js",
     "dev:udp": "node ./src/udp2websocket.js",
     "dev:debridge": "node ./src/websocket_bridge.js",
     "dev:loopback": "node ./src/cli.js loopback --label SIM-CAM1",

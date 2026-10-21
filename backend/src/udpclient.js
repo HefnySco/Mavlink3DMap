@@ -38,6 +38,18 @@ exports.startServer = function (host, port) {
     streamRequestTimer = setInterval(_requestStreamsFromLivePeers, STREAM_REQUEST_INTERVAL_MS);
 }
 
+// close the socket and timer (tests, clean shutdown) and forget all peers
+exports.stopServer = function () {
+    if (streamRequestTimer != null) clearInterval(streamRequestTimer);
+    streamRequestTimer = null;
+    if (server !== undefined) {
+        try { server.close(); } catch (e) { }
+    }
+    server = undefined;
+    remoteSocket = null;
+    udpPeers = {};
+}
+
 exports.onMessageReceived = undefined;
 
 
