@@ -168,7 +168,8 @@ droneengage_simulation_land `de.worldstream/1` feed and draws the
 scenario's obstacles, truth entities (seen/miss/occluded), bot
 world-model targets, detections and ground clutter in the harness
 reference frame (`hello.origin`, `M_PER_DEG_LAT = 111320` flat earth),
-alongside the MAVLink vehicles. `&mavlink=ws://127.0.0.1:<port>`
+alongside the MAVLink vehicles. The feed format is documented in
+[docs/WORLDSTREAM.md](docs/WORLDSTREAM.md). `&mavlink=ws://127.0.0.1:<port>`
 overrides the default 8811 telemetry socket. Fully offline — no
 tiles or CDN fetches. The simulation harness launches the bridge and
 this page automatically for `render.mode: viewer` sims. Without the
