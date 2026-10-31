@@ -164,7 +164,7 @@ npx mavlink3dmap udp2ws --udp-port 16450 --ws-port 8899
 `?world=ws://127.0.0.1:<stream_port>` on any page (e.g.
 `http://127.0.0.1:8080/?world=ws://127.0.0.1:61185`) selects the
 DroneEngage world scene (`js_world_stream_scene.js`): it connects to the
-droneengage_simulation_land `de.worldstream/1` feed and draws the
+droneengage_studio `de.worldstream/1` feed and draws the
 scenario's obstacles, truth entities (seen/miss/occluded), bot
 world-model targets, detections and ground clutter in the harness
 reference frame (`hello.origin`, `M_PER_DEG_LAT = 111320` flat earth),
