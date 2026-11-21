@@ -18,6 +18,7 @@ import { CBaseScene } from './js_base_scene.js';
 import SimObject from '../js_object.js';
 import { WorldClient } from '../world/world_client.js';
 import { RenderCameras } from '../world/render_cameras.js';
+import { RenderMonitor } from '../world/render_monitor.js';
 import { fn_makeWorldConverter } from '../world/geo.js';
 import { PhysicsRig } from '../world/physics_rig.js';
 import { EVENTS as js_event } from '../js_eventList.js';
@@ -49,6 +50,9 @@ export class CWorldStreamScene extends CBaseScene {
         this.m_renderMode = renderMode || null;
         this.m_sinkUrl = sinkUrl || null;
         this.m_renderFarm = null;
+        // AN-0210: 'monitor' is the phone-rig view - one rig camera
+        // full screen on a physical monitor
+        this.m_monitor = null;
         this.m_physicsRig = new PhysicsRig(this);
         this.m_converter = null;          // built on hello.origin
         this.m_hello = null;
@@ -153,6 +157,11 @@ export class CWorldStreamScene extends CBaseScene {
                 this.world, this, this.m_client, this.m_sinkUrl);
             this.m_renderFarm.fn_start(msg);
         }
+        if (this.m_renderMode === 'monitor' && !this.m_monitor) {
+            this.m_monitor = new RenderMonitor(
+                this.world, this, this.m_client);
+            this.m_monitor.fn_start(msg);
+        }
         this._frameCameraOnWorld();
         this._hudUpdateStatus();
     }
@@ -180,6 +189,7 @@ export class CWorldStreamScene extends CBaseScene {
     _onFrame() {
         if (!this.m_converter) return;
         this.m_physicsRig.fn_onFrame();
+        if (this.m_monitor) this.m_monitor.fn_onFrame();
         const now = performance.now();
         for (const rec of this.m_entities.values()) {
             if (!rec.hasPos) continue;

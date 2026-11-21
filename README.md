@@ -175,6 +175,12 @@ tiles or CDN fetches. The simulation harness launches the bridge and
 this page automatically for `render.mode: viewer` sims. Without the
 `world` param the app behaves exactly as before.
 
+`&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
+monitor: one unit camera full screen at the spec resolution with the
+frame_no strip and four corner marks, and a `C`-key checkerboard page
+(10x7 squares) for de_precland CALIBRATE through the monitor. See
+[wiki/MONITOR.md](wiki/MONITOR.md).
+
 ```bash
 cd frontend && npm run dev        # serves the page on :5173
 cd frontend && npm test           # node --test (geo converter gate)
