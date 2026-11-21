@@ -125,13 +125,14 @@ export class RenderMonitor {
         feed.height = rig.h;
         feed.style.cssText =
             'position:absolute;inset:0;width:100%;height:100%;' +
-            'object-fit:contain;background:#000;';
+            'object-fit:contain;background:#000;outline:none;';
         root.appendChild(feed);
 
         const board = document.createElement('canvas');
+        // !important: styles.css has a global `canvas{display:block !important}`
         board.style.cssText =
             'position:absolute;inset:0;width:100%;height:100%;' +
-            'display:none;background:#fff;';
+            'display:none !important;background:#fff;outline:none;';
         root.appendChild(board);
         document.body.appendChild(root);
 
@@ -145,7 +146,8 @@ export class RenderMonitor {
                     !ev.metaKey) {
                 this.m_boardOn = !this.m_boardOn;
                 if (this.m_boardOn) this._drawBoard();
-                board.style.display = this.m_boardOn ? 'block' : 'none';
+                board.style.setProperty('display',
+                    this.m_boardOn ? 'block' : 'none', 'important');
                 ev.preventDefault();
             }
         };
