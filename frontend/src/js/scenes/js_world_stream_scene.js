@@ -29,10 +29,34 @@ const TICK_MS = 100;                    // stream ticks arrive at 10 Hz
 const DETECTION_MARKER_MAX = 40;
 const TARGET_RING_RADIUS_M = 5.0;
 
+/* AN-0211 phone rig: cls pad carries the real de_precland board
+   textures (rendered from droneengage_precision_landing's
+   landing-target.json / landing-target-aruco.json layouts) and
+   person/car entities carry photo billboards so a phone watching the
+   monitor feed sees what de_perceive/de_precland would see on a real
+   field. The board image is the marker area plus its quiet zone baked
+   onto a square, centred - the pad quad edge is the entity size_m. */
+const PAD_TAG_TEXTURE_URL =
+    new URL('../objects/textures/pad_tag36h11.png', import.meta.url).href;
+const PAD_ARUCO_TEXTURE_URL =
+    new URL('../objects/textures/pad_aruco5x5.png', import.meta.url).href;
+const PERSON_TEXTURE_URLS = [
+    new URL('../objects/textures/person.png', import.meta.url).href,
+    new URL('../objects/textures/person2.png', import.meta.url).href,
+];
+const CAR_TEXTURE_URL =
+    new URL('../objects/textures/car.png', import.meta.url).href;
+const PERSON_HEIGHT_PER_SIZE = 3.4;    // size_m 0.5 -> ~1.7 m tall
+const PERSON_ASPECT = 150 / 415;       // billboard crop w/h
+const CAR_ASPECT = 360 / 640;          // billboard crop w/h
+
 // per-cls display colors (entity truth layer)
 const CLS_COLORS = {
     person: 0xe8873a,
     phone: 0x3ad2e8,
+    car: 0x9aa4ad,
+    pad: 0xffffff,
+    pad_aruco: 0xffffff,
     clutter: 0x888888,
 };
 
@@ -56,6 +80,8 @@ export class CWorldStreamScene extends CBaseScene {
         this.m_physicsRig = new PhysicsRig(this);
         this.m_converter = null;          // built on hello.origin
         this.m_hello = null;
+        this.m_entitySpecs = new Map();   // id -> hello entity spec
+        this.m_textureCache = new Map();  // url -> THREE.Texture
         this.m_entities = new Map();      // id -> visual record
         this.m_clutterMeshes = new Map();
         this.m_targetMarkers = new Map();
@@ -147,6 +173,7 @@ export class CWorldStreamScene extends CBaseScene {
         this.m_physicsRig.fn_onHello(msg);
         this._buildAreas(msg.areas || {});
         for (const e of (msg.entities || [])) {
+            this.m_entitySpecs.set(e.id, e);
             this._hudAddEntity(e.id, e.cls);
         }
         // 'cameras' is headless-farm only; 'full' renders the cameras
@@ -375,20 +402,84 @@ export class CWorldStreamScene extends CBaseScene {
         rec.moving = !!e.moving;
     }
 
+    /* Photo/board textures are shared across entities; each keeps its
+       own material so the occluded state can fade one entity only. */
+    _loadEntityTexture(url) {
+        let tex = this.m_textureCache.get(url);
+        if (!tex) {
+            tex = this.textureLoader.load(url);
+            this.m_textureCache.set(url, tex);
+        }
+        return tex;
+    }
+
+    /* cls pad (AN-0211): the de_precland tag board lying flat, edge =
+     * entity size_m. Entity field board: 'aruco' / 'DICT_5X5_100' (or
+     * cls pad_aruco for streams that forward no extra fields) swaps the
+     * tag36h11 layout for the AN-0206 ArUco board. */
+    _spawnPad(group, e, spec, mat) {
+        const board_sel = String(spec.board || '').toLowerCase();
+        const use_aruco = board_sel === 'aruco' ||
+            board_sel === 'dict_5x5_100' || spec.cls === 'pad_aruco';
+        const size_m = spec.size_m || e.size_m || 0.8;
+        const geo = new THREE.PlaneGeometry(size_m, size_m);
+        mat.map = this._loadEntityTexture(
+            use_aruco ? PAD_ARUCO_TEXTURE_URL : PAD_TAG_TEXTURE_URL);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.x = -PI_div_2;
+        mesh.position.y = 0.02;
+        group.add(mesh);
+        return geo;
+    }
+
+    /* person / car (AN-0211): a photo-textured billboard that always
+     * faces the active camera - flat low-poly shapes are too weak for
+     * the YOLO model the rig phone runs. */
+    _spawnBillboard(group, e, spec, url, height_m, aspect) {
+        const h = height_m, w = height_m * aspect;
+        const mat = new THREE.SpriteMaterial({
+            map: this._loadEntityTexture(url), transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(w, h, 1);
+        sprite.position.y = h / 2;
+        group.add(sprite);
+        // separate material ref for the occluded fade
+        return { mat, outlineGeo: new THREE.PlaneGeometry(w, h),
+                 outlineY: h / 2 };
+    }
+
     _spawnEntity(e) {
-        const cls = e.cls || 'object';
+        const spec = this.m_entitySpecs.get(e.id) || {};
+        const cls = e.cls || spec.cls || 'object';
         const group = new THREE.Group();
         const color = CLS_COLORS[cls] ?? 0xccbbaa;
         const mat = new THREE.MeshLambertMaterial({ color });
-        let outlineGeo;
-        if (cls === 'phone') {
+        let outlineGeo, outlineY, solidMat = mat;
+        if (cls === 'pad' || cls === 'pad_aruco') {
+            outlineGeo = this._spawnPad(group, e, spec, mat);
+            outlineY = 0.05;
+        } else if (cls === 'person') {
+            const size_m = spec.size_m || e.size_m || 0.5;
+            const url = PERSON_TEXTURE_URLS[
+                Math.floor(_hash01(`${e.id}:tex`) *
+                    PERSON_TEXTURE_URLS.length)];
+            ({ mat: solidMat, outlineGeo, outlineY } =
+                this._spawnBillboard(group, e, spec, url,
+                    size_m * PERSON_HEIGHT_PER_SIZE, PERSON_ASPECT));
+        } else if (cls === 'car' || cls === 'vehicle') {
+            const size_m = spec.size_m || e.size_m || 4.5;
+            ({ mat: solidMat, outlineGeo, outlineY } =
+                this._spawnBillboard(group, e, spec, CAR_TEXTURE_URL,
+                    size_m * CAR_ASPECT, 1 / CAR_ASPECT));
+        } else if (cls === 'phone') {
             const geo = new THREE.BoxGeometry(0.2, 0.35, 0.06);
             const m = new THREE.Mesh(geo, mat);
             m.position.y = 0.2;
             group.add(m);
             outlineGeo = geo;
+            outlineY = 0.2;
         } else {
-            // person / clutter / default: low-poly humanoid
+            // clutter / default: low-poly humanoid
             const body = new THREE.CylinderGeometry(0.14, 0.18, 0.9, 8);
             const head = new THREE.SphereGeometry(0.14, 8, 6);
             const bm = new THREE.Mesh(body, mat);
@@ -398,6 +489,7 @@ export class CWorldStreamScene extends CBaseScene {
             group.add(bm);
             group.add(hm);
             outlineGeo = body;
+            outlineY = 0.55;
         }
         // occluded outline (D4): wireframe shell toggled by state
         const outline = new THREE.Mesh(
@@ -408,8 +500,10 @@ export class CWorldStreamScene extends CBaseScene {
             }));
         outline.scale.setScalar(1.12);
         outline.visible = false;
+        if (cls === 'pad' || cls === 'pad_aruco')
+            outline.rotation.x = -PI_div_2;
         // match the body's position inside the group
-        outline.position.y = cls === 'phone' ? 0.2 : 0.55;
+        outline.position.y = outlineY;
         group.add(outline);
         const label = this._makeLabel(e.id, '#ffffff');
         label.position.y = 1.6;
@@ -428,7 +522,7 @@ export class CWorldStreamScene extends CBaseScene {
         this.world.v_scene.add(group);
         return {
             id: e.id, cls, mesh: group, label, ring, outline,
-            solidMat: mat, prev: { x: 0, y: 0, z: 0 },
+            solidMat, prev: { x: 0, y: 0, z: 0 },
             next: { x: 0, y: 0, z: 0 }, t0: 0, hasPos: false,
             heading: 0, state: 'unseen'
         };
