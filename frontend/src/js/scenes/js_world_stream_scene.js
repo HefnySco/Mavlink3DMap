@@ -20,6 +20,7 @@ import { WorldClient } from '../world/world_client.js';
 import { RenderCameras } from '../world/render_cameras.js';
 import { RenderMonitor } from '../world/render_monitor.js';
 import { fn_makeWorldConverter } from '../world/geo.js';
+import { IslandWorld, fn_islandRequested } from '../world/island_world.js';
 import { PhysicsRig } from '../world/physics_rig.js';
 import { EVENTS as js_event } from '../js_eventList.js';
 import { js_eventEmitter } from '../js_eventEmitter.js';
@@ -214,6 +215,7 @@ export class CWorldStreamScene extends CBaseScene {
     }
 
     _onFrame() {
+        if (this.m_island) this.m_island.fn_update();
         if (!this.m_converter) return;
         this.m_physicsRig.fn_onFrame();
         if (this.m_monitor) this.m_monitor.fn_onFrame();
@@ -232,6 +234,13 @@ export class CWorldStreamScene extends CBaseScene {
     // --------------------------------------------------- world build
 
     _buildGround() {
+        // &scene=island: sea + island rescue terrain instead of the
+        // green plane (frame origin = hello.origin, water level 0)
+        if (fn_islandRequested()) {
+            this.m_island = new IslandWorld(this.world);
+            this.m_island.fn_load();
+            return;
+        }
         const geometry = new THREE.PlaneGeometry(4000, 4000);
         const material = new THREE.MeshLambertMaterial({ color: 0x4a7c3a });
         const ground = new THREE.Mesh(geometry, material);

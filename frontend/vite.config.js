@@ -10,6 +10,7 @@ export default defineConfig({
         index_4w: resolve(__dirname, 'index_4w.html'),
         index_4w_real_map: resolve(__dirname, 'index_4w_real_map.html'),
         index_4w_map_box: resolve(__dirname, 'index_4w_map_box.html'),
+        index_4w_island: resolve(__dirname, 'index_4w_island.html'),
       },
       output: {
         manualChunks(id) {

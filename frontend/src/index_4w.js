@@ -12,6 +12,8 @@ import { CGrassScene } from './js/scenes/js_green_scene.js';
 import { C3DMapScene } from './js/scenes/js_3d_real_blank.js';
 import {CFlatMapScene} from './js/scenes/js_map_box_scene.js';
 import { CWorldStreamScene } from './js/scenes/js_world_stream_scene.js';
+import { CIslandScene } from './js/scenes/js_island_scene.js';
+import { fn_islandRequested } from './js/world/island_world.js';
 import { getStoredViewCount } from './js/js_storage.js';
 import { js_statusOverlay } from './js/js_statusOverlay.js';
 import { js_andruavRigs } from './js/js_andruavRigs.js';
@@ -110,6 +112,8 @@ async function initWorld() {
         scene = new CWorldStreamScene(c_world, worldStreamUrl,
                                   getQueryParam('render'),
                                   getQueryParam('sink'));
+    } else if (sceneType === 'island' || fn_islandRequested()) {
+        scene = new CIslandScene(c_world);
     } else if (sceneType === 'realmap') {
         scene = new C3DMapScene(c_world);
     } else if (sceneType === 'greengrass') {

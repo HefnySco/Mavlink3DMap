@@ -180,6 +180,11 @@ this page automatically for `render.mode: viewer` sims. Without the
 RR-Q1 drone, RR-R1 rover, RR-B1 mother boat, each with its phone camera.
 See [wiki/ANDRUAV_RIGS.md](wiki/ANDRUAV_RIGS.md).
 
+`?scene=island` (or `index_4w_island.html`) draws a sea world with one
+island for the island rescue scenario: water, beach bay, rocky shores,
+forest, clearing and track. It also works with `?world=`. See
+[wiki/ISLAND_SCENE.md](wiki/ISLAND_SCENE.md).
+
 `&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
 monitor: one unit camera full screen at the spec resolution with the
 frame_no strip and four corner marks, and a `C`-key checkerboard page

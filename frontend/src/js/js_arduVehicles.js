@@ -218,6 +218,7 @@ class c_ArduVehicles extends Vehicle {
                     v_cam.fn_setCameraRelativePosition(pose.fwd, pose.left, pose.up,
                         pose.roll, pose.pitch, pose.yaw);
                     v_cam.m_cameraThree.aspect = pose.aspect;
+                    v_cam.m_cameraThree.far = 5000;     // the island is ~1.5 km from the anchor
                     v_cam.m_cameraThree.updateProjectionMatrix();
                     Me.m_cameras.push(v_cam);
                 }
