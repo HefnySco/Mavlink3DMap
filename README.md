@@ -175,6 +175,11 @@ tiles or CDN fetches. The simulation harness launches the bridge and
 this page automatically for `render.mode: viewer` sims. Without the
 `world` param the app behaves exactly as before.
 
+`?andruav=1` (or `?rig=<sysid>:RR-Q1,...`, or a world-stream unit with
+`andruav`/`rig`) draws the Andruav reference rigs from the Units repo:
+RR-Q1 drone, RR-R1 rover, RR-B1 mother boat, each with its phone camera.
+See [wiki/ANDRUAV_RIGS.md](wiki/ANDRUAV_RIGS.md).
+
 `&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
 monitor: one unit camera full screen at the spec resolution with the
 frame_no strip and four corner marks, and a `C`-key checkerboard page

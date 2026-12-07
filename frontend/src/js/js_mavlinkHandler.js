@@ -4,7 +4,8 @@ import { js_eventEmitter } from './js_eventEmitter.js';
 
 class CMavlinkMessageHandler {
 
-    handleHeartbeatNewID(src, v_droneInProgress, c_world, c_mavlinkMessage) {
+    /* p_rig: Andruav reference rig from js_andruavRigs.fn_decide, or null */
+    handleHeartbeatNewID(src, v_droneInProgress, c_world, c_mavlinkMessage, p_rig = null) {
 
         v_droneInProgress.add(src);
 
@@ -16,9 +17,16 @@ class CMavlinkMessageHandler {
         }
 
         v_vehicle_new.world = c_world;
-        v_vehicle_new.fn_createVehicle(c_mavlinkMessage.type, true, null,
-            () => {
-                v_vehicle_new.fn_addLabel(`Drone:${src}`);
+        const fn_created = () => {
+                if (p_rig) {
+                    v_vehicle_new.fn_addLabel(`${p_rig.id}:${src}`);
+                    if (v_vehicle_new.m_label_object) {
+                        v_vehicle_new.m_label_object.position.set(0.0,
+                            (v_vehicle_new.m_andruavHeight || 0.5) + 0.3, 0.0);
+                    }
+                } else {
+                    v_vehicle_new.fn_addLabel(`Drone:${src}`);
+                }
                 v_vehicle_new.fn_setPosition(0, 0, 0);
                 v_vehicle_new.fn_castShadow(false);
 
@@ -38,11 +46,16 @@ class CMavlinkMessageHandler {
                         c_world.v_scene.add(v_threeObj);
                     });
                 };
-            },
-            (p_friendObject) => {
-                c_world.v_scene.add(p_friendObject);
-            }
-        );
+        };
+        if (p_rig) {
+            v_vehicle_new.fn_createAndruavRig(p_rig, true, fn_created);
+        } else {
+            v_vehicle_new.fn_createVehicle(c_mavlinkMessage.type, true, null, fn_created,
+                (p_friendObject) => {
+                    c_world.v_scene.add(p_friendObject);
+                }
+            );
+        }
     }
 
     handleRCChannels(v_vehicle, c_mavlinkMessage) {

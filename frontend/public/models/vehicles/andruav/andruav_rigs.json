@@ -1,0 +1,127 @@
+{
+ "schema": "de.andruav_rigs/1",
+ "generated_by": "Units/common/export_sim.py - do not edit",
+ "note": "Virtual references, not products. Andruav phone = the only board and camera; a serious build uses DE cameras.",
+ "frames": {
+  "model": "glTF: x forward, y up, z right, metres",
+  "pos_flu_m": "x forward, y left, z up, from the model origin",
+  "angles": "pitch < 0 looks down, yaw 0 looks forward"
+ },
+ "by_kind": {
+  "copter": "RR-Q1",
+  "rover": "RR-R1",
+  "boat": "RR-B1"
+ },
+ "mav_types": {
+  "copter": [
+   2
+  ],
+  "rover": [
+   10
+  ],
+  "boat": [
+   11
+  ]
+ },
+ "rigs": {
+  "RR-Q1": {
+   "kind": "copter",
+   "unit": "RR-Q1_andruav_quad",
+   "revision": "C",
+   "name": "Reference rig RR-Q1 rev C - Andruav phone quad, 1.2 kg payload, nadir phone camera",
+   "model": "rr_q1.glb",
+   "origin": "frame centre",
+   "lift_m": 0.2075,
+   "cameras": [
+    {
+     "name": "phone",
+     "model": "phone back camera, ~26 mm equiv, 4:3",
+     "pos_flu_m": [
+      0.222,
+      -0.06,
+      -0.0433
+     ],
+     "pitch_deg": -90.0,
+     "yaw_deg": 0,
+     "roll_deg": 0,
+     "width": 640,
+     "height": 480,
+     "fx": 480.7,
+     "fy": 480.7,
+     "hfov_deg": 67.3,
+     "vfov_deg": 53.1,
+     "stabilized": false
+    }
+   ]
+  },
+  "RR-R1": {
+   "kind": "rover",
+   "unit": "RR-R1_andruav_rover",
+   "revision": "A",
+   "name": "Reference unit RR-R1 rev A - Andruav phone rover, 1/8 RC electric",
+   "model": "rr_r1.glb",
+   "origin": "ground under the wheelbase centre",
+   "lift_m": 0.0,
+   "cameras": [
+    {
+     "name": "phone",
+     "model": "phone back camera, ~26 mm equiv, 4:3",
+     "pos_flu_m": [
+      0.1597,
+      -0.06,
+      0.3501
+     ],
+     "pitch_deg": -15.0,
+     "yaw_deg": 0,
+     "roll_deg": 0,
+     "width": 640,
+     "height": 480,
+     "fx": 480.7,
+     "fy": 480.7,
+     "hfov_deg": 67.3,
+     "vfov_deg": 53.1,
+     "stabilized": false
+    }
+   ]
+  },
+  "RR-B1": {
+   "kind": "boat",
+   "unit": "RR-B1_andruav_boat",
+   "revision": "C",
+   "name": "Reference unit RR-B1 rev C - Andruav mother boat, uncrewed electric catamaran, carries 1 RR-Q1 + 1 RR-R1",
+   "model": "rr_b1_vessel.glb",
+   "origin": "full-load waterline, mid-length, centreline",
+   "lift_m": 0.0,
+   "cameras": [
+    {
+     "name": "phone",
+     "model": "phone back camera, ~26 mm equiv, 4:3",
+     "pos_flu_m": [
+      0.3679,
+      -0.06,
+      1.6095
+     ],
+     "pitch_deg": -10.0,
+     "yaw_deg": 0,
+     "roll_deg": 0,
+     "width": 640,
+     "height": 480,
+     "fx": 480.7,
+     "fy": 480.7,
+     "hfov_deg": 67.3,
+     "vfov_deg": 53.1,
+     "stabilized": false
+    }
+   ],
+   "landing_pad": {
+    "centre_flu_m": [
+     -0.585,
+     0.0,
+     0.3585
+    ],
+    "size_m": 1.23,
+    "layout_json": "RR-B1_andruav_boat/results/landing-target.json"
+   }
+  }
+ }
+}

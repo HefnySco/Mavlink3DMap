@@ -14,6 +14,7 @@ import { EVENTS as js_event } from './js_eventList.js'
 import { js_eventEmitter } from './js_eventEmitter.js';
 import { CSS2DObject} from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { getQuadType } from './js_storage.js';
+import { js_andruavRigs } from './js_andruavRigs.js';
 
 const FRAME_TYPE_PLUS = 0;
 const FRAME_TYPE_PLANE = 1;
@@ -195,6 +196,55 @@ class c_ArduVehicles extends Vehicle {
                 this.#fn_createUnknown(p_attachCamera, p_callbackfunc);
                 break;
         }
+    }
+
+    /**
+     * Andruav reference rig (RR-Q1 / RR-R1 / RR-B1, see js_andruavRigs.js):
+     * the Units model + the phone camera fixed to the frame (no
+     * stabilizer - a phone mount is rigid) + a follow-me camera sized
+     * to the model.
+     */
+    fn_createAndruavRig(p_rig, p_attachCamera, p_callbackfunc) {
+        this.m_type = FRAME_TYPE_CUSTOM;
+        this.m_andruavRig = p_rig;
+        const Me = this;
+        js_andruavRigs.fn_buildModel(p_rig).then(({ object, length_m, height_m }) => {
+            Me.m_andruavHeight = height_m;
+            if (p_attachCamera === true) {
+                for (const cam of p_rig.cameras || []) {
+                    const pose = js_andruavRigs.fn_cameraPose(p_rig, cam);
+                    const v_cam = new CameraController(Me, true, pose.vfov_deg, 'andruav_' + cam.name);
+                    v_cam.fn_setRotationIndependence(false, false, false);
+                    v_cam.fn_setCameraRelativePosition(pose.fwd, pose.left, pose.up,
+                        pose.roll, pose.pitch, pose.yaw);
+                    v_cam.m_cameraThree.aspect = pose.aspect;
+                    v_cam.m_cameraThree.updateProjectionMatrix();
+                    Me.m_cameras.push(v_cam);
+                }
+                const back = Math.max(1.5, 1.5 * length_m);
+                const v_cam_follow_me = new CameraController(Me, false, 45, 'followme');
+                v_cam_follow_me.fn_setRotationIndependence(true);
+                v_cam_follow_me.fn_setOrbitMode(true);
+                v_cam_follow_me.fn_setCameraRelativePosition(-back, 0.0, Math.max(1.5, back * 0.7),
+                    0.0, -0.5, 0.0);
+                Me.m_cameras.push(v_cam_follow_me);
+            }
+            if (p_rig.kind === 'copter') {
+                // the kit drop (gripper) uses the same thrower as the default quad
+                Me.fn_setBallThrower({
+                    offset: { x: 0, y: 0.0, z: 0 },
+                    velocity: { x: 0, y: 0, z: 0 },
+                    radius: 0.2,
+                    color: 0xff5533
+                });
+            }
+            Me.fn_createCustom(object, p_callbackfunc);
+        }).catch((e) => {
+            console.warn(`[andruav] ${p_rig.id}: model ${p_rig.model} failed (${e && e.message}) - default model`);
+            Me.m_andruavRig = null;
+            Me.fn_createVehicle(p_rig.kind === 'copter' ? FRAME_TYPE_X : FRAME_TYPE_UNKNOWN,
+                p_attachCamera, null, p_callbackfunc);
+        });
     }
 
     #fn_createDroneX(p_attachCamera, p_callbackfunc) {

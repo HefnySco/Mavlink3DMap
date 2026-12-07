@@ -8,6 +8,7 @@
 import { mavlink20, MAVLink20Processor } from './js_mavlink_v2.js';
 import { js_mavlinkHandler } from './js_mavlinkHandler.js';
 import { js_statusOverlay } from './js_statusOverlay.js';
+import { js_andruavRigs } from './js_andruavRigs.js';
 
 
 /* jshint esversion: 6 */
@@ -152,11 +153,21 @@ class c_CommandParser extends c_WebSocketComm {
                 // Treat the first message from any new srcSystem as a heartbeat.
                 // Use FRAME_TYPE_X (2) as default for non-heartbeat messages, since
                 // c_mavlinkMessage.type is only present on HEARTBEAT messages.
+                //
+                // Andruav reference rigs (js_andruavRigs.js): when the URL or the
+                // world stream can ask for one, the new sysid waits a short time
+                // for the facts that pick its rig (catalog, world hello, HEARTBEAT
+                // type); messages before that are dropped like before creation.
                 if (!v_vehicle && !v_droneInProgress.has(srcSystem)) {
-                    const fakeHeartbeat = c_mavlinkMessage.header.msgId === mavlink20.MAVLINK_MSG_ID_HEARTBEAT
+                    const isHeartbeat = c_mavlinkMessage.header.msgId === mavlink20.MAVLINK_MSG_ID_HEARTBEAT;
+                    const decision = js_andruavRigs.fn_decide(c_world, srcSystem,
+                        isHeartbeat ? c_mavlinkMessage.type : null);
+                    if (decision.wait) continue;
+                    const fakeHeartbeat = isHeartbeat
                         ? c_mavlinkMessage
-                        : { type: 2 }; // FRAME_TYPE_X (quadcopter)
-                    js_mavlinkHandler.handleHeartbeatNewID(srcSystem, v_droneInProgress, c_world, fakeHeartbeat);
+                        : { type: decision.mavType !== null ? decision.mavType : 2 }; // FRAME_TYPE_X (quadcopter)
+                    js_mavlinkHandler.handleHeartbeatNewID(srcSystem, v_droneInProgress, c_world,
+                        fakeHeartbeat, decision.rig);
                     v_vehicle = c_world.v_drone[srcSystem];
                 }
 

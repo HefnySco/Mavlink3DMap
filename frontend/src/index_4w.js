@@ -14,6 +14,7 @@ import {CFlatMapScene} from './js/scenes/js_map_box_scene.js';
 import { CWorldStreamScene } from './js/scenes/js_world_stream_scene.js';
 import { getStoredViewCount } from './js/js_storage.js';
 import { js_statusOverlay } from './js/js_statusOverlay.js';
+import { js_andruavRigs } from './js/js_andruavRigs.js';
 
 function getQueryParam(name) {
     try {
@@ -135,6 +136,12 @@ function startSimulation(p_world) {
 
     // Signal connecting before the WS attempt.
     js_statusOverlay.fn_setConnecting();
+
+    // Andruav reference rigs: load the catalog before the first vehicle
+    // (only when the URL or a world stream can ask for one)
+    if (js_andruavRigs.fn_requestedByUrl() || getQueryParam('world')) {
+        js_andruavRigs.fn_loadCatalog();
+    }
 
     // Initialize WebSocket and command parser; ?mavlink= overrides the
     // default ws://127.0.0.1:8811 telemetry endpoint
