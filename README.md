@@ -185,6 +185,16 @@ island for the island rescue scenario: water, beach bay, rocky shores,
 forest, clearing and track. It also works with `?world=`. See
 [wiki/ISLAND_SCENE.md](wiki/ISLAND_SCENE.md).
 
+`index_4w.html` (the green / grass world, the default scene) draws a
+procedural countryside: a sky with sun, clouds and haze, fields, two
+roads, dirt tracks, a pond, a landing pad at home, trees, hedgerows,
+rocks, grass, rolling hills and far mountains. All textures are drawn
+on a canvas, so the page needs no tiles or CDN fetches. SITL flies over
+a flat earth, so the ground stays exactly flat at y = 0 within 1200 m
+of home; the hills start outside that radius. Random buildings, cars
+and parked planes spawn only on the flat area. `?ground=classic` gives
+the old flat forest tiles. Code: `frontend/src/js/world/green_world.js`.
+
 `&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
 monitor: one unit camera full screen at the spec resolution with the
 frame_no strip and four corner marks, and a `C`-key checkerboard page

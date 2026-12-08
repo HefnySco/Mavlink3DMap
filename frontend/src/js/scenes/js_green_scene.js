@@ -1,9 +1,22 @@
 import * as THREE from 'three';
 import { getMetersPerDegreeLng, metersPerDegreeLat, _map_lat, _map_lng } from '../js_globals.js';
 import { CBaseScene } from './js_base_scene.js';
+import { Building } from '../physical_objects/js_building.js';
+import SimObject from '../js_object.js';
+import { GreenWorld, FLAT_RADIUS_M, fn_greenClassicRequested } from '../world/green_world.js';
 
 const PI_div_2 = Math.PI / 2;
 
+/* ********************************************************************************
+*   Green field scene (sceneType 'greengrass', the default).
+*
+*   Default: the procedural countryside of world/green_world.js. The map
+*   tiles stay as invisible bookkeeping markers, so the per-tile hooks
+*   (buildings, cars, planes, airports) work as before; objects that
+*   stand on the ground spawn only inside the flat play area.
+*
+*   ?ground=classic: the old flat forest PNG tiles under ambient light.
+*********************************************************************************** */
 export class CGrassScene extends CBaseScene {
     constructor(worldInstance, homeLat = _map_lat, homeLng = _map_lng) {
         super(worldInstance, { homeLat, homeLng, tileRange: 2 });
@@ -11,9 +24,45 @@ export class CGrassScene extends CBaseScene {
         this.m_max_titles_lat = 2;
         this.m_max_titles_lng = 2;
         this.zoomLevel = 16;
+        this.m_classic = fn_greenClassicRequested();
+        this.m_green = this.m_classic ? null : new GreenWorld(worldInstance);
     }
 
-    // init and loadMapFromHome inherited from CBaseScene
+    init(p_XZero, p_YZero) {
+        if (this.m_green) {
+            this.m_green.fn_load();
+            // per-frame hook for the water and the clouds
+            const driver = new SimObject('green_driver');
+            driver.fn_addMesh(new THREE.Group());
+            driver.fn_setAnimate(() => this.m_green.fn_update());
+            this.world.fn_addRobot('green_driver', driver);
+            this.world.v_scene.add(driver.fn_getMesh());
+        }
+        super.init(p_XZero, p_YZero);
+    }
+
+    // the countryside brings its own sun, sky and fill light; add them once
+    _addLights() {
+        if (!this.m_green) super._addLights();
+    }
+
+    /* true when a ground object at (x north, z east) stands on the flat play area */
+    _onFlatGround(p_x, p_z, p_margin_m = 0) {
+        if (!this.m_green) return true;
+        return Math.hypot(p_x, p_z) < FLAT_RADIUS_M - p_margin_m;
+    }
+
+    _addCar(p_id, p_x, p_y, p_radius) {
+        // the car drives a circle of p_radius around (p_x, p_y)
+        if (!this._onFlatGround(p_x, p_y, (p_radius || 0) + 20)) return;
+        super._addCar(p_id, p_x, p_y, p_radius);
+    }
+
+    _addPlane(p_id, p_x, p_y, p_hight, p_radius) {
+        // a plane parked on the ground needs flat ground
+        if (p_hight < 1 && !this._onFlatGround(p_x, p_y, 30)) return;
+        super._addPlane(p_id, p_x, p_y, p_hight, p_radius);
+    }
 
     updateTiles(droneX, droneY) {
         const adjustedX = droneX - this.displacementX;
@@ -113,6 +162,19 @@ export class CGrassScene extends CBaseScene {
         const y= tileY % this.m_max_titles_lat;
         const tileUrl = `../../models/images/${this.m_env_name}/${this.m_env_name}_${x}_${y}.png?${this.zoomLevel}`;
 
+        if (this.m_green) {
+            // countryside mode: an invisible marker keeps the tile bookkeeping
+            // and the per-tile object hooks; the ground itself is green_world
+            const marker = new THREE.Object3D();
+            marker.position.set(p_XZero, 0, p_YZero);
+            marker.name = `green_tile_${tileX}_${tileY}`;
+            this.tiles.set(`${tileX},${tileY}`, marker);
+            if (typeof this.fn_onNewTileCreated === 'function') {
+                this.fn_onNewTileCreated(p_XZero, p_YZero);
+            }
+            return;
+        }
+
         const geometry = new THREE.PlaneGeometry(tileWidth, tileHeight);
         this.textureLoader.load(
             tileUrl,
@@ -137,6 +199,30 @@ export class CGrassScene extends CBaseScene {
     }
 
     _addBuildings(p_XZero, p_YZero) {
-        CBaseScene.prototype._addBuildings.call(this, p_XZero, p_YZero, 2);
+        if (!this.m_green) {
+            CBaseScene.prototype._addBuildings.call(this, p_XZero, p_YZero, 2);
+            return;
+        }
+        // countryside: the same random spread as CBaseScene, but only on the
+        // flat play area and off the pad, the roads and the pond
+        const tag = `${p_XZero},${p_YZero}`;
+        for (let i = 0; i < 2; i++) {
+            for (let tries = 0; tries < 6; tries++) {
+                const x = p_XZero - 160 + Math.random() * 320;
+                const z = p_YZero - 160 + Math.random() * 440;
+                if (!this._onFlatGround(x, z, 15) || !this.m_green.fn_isFreeSpot(x, z, 10)) continue;
+                Building.create(this.world, {
+                    url: './models/building1.json',
+                    position: { x, y: 0.01, z },
+                    width: 8,
+                    height: 12,
+                    depth: null,
+                    rotationY: 0,
+                    tag,
+                    onLoaded: (obj) => this._registerObjects(obj, tag)
+                });
+                break;
+            }
+        }
     }
 }
