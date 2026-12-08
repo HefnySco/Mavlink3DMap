@@ -44,9 +44,17 @@ function _queryParam(name) {
     } catch (_) { return null; }
 }
 
+/* ground style of the green scene: 'green' (default), 'desert' or 'classic'.
+   ?ground=<style> wins; a page may preset window.groundStyle */
+export function fn_groundStyle() {
+    let v = (_queryParam('ground') || '').toLowerCase();
+    if (!v && typeof window !== 'undefined' && window.groundStyle) v = String(window.groundStyle).toLowerCase();
+    return (v === 'desert' || v === 'classic') ? v : 'green';
+}
+
 /* true when the URL asks for the old forest tile ground */
 export function fn_greenClassicRequested() {
-    return (_queryParam('ground') || '').toLowerCase() === 'classic';
+    return fn_groundStyle() === 'classic';
 }
 
 // ---------------------------------------------------------------------------
@@ -156,7 +164,158 @@ function _addGroundDetail(p_material, p_detail, p_scaleA_m, p_scaleB_m) {
     p_material.customProgramCacheKey = () => 'green_ground_detail_v2';
 }
 
+/* sky dome with sun + fog that fit each camera's far plane; returns the fog */
+export function fn_makeSky(p_world, { zenith, horizon, ground, sunDir, fogNearMax = 1300, name = 'sky' }) {
+    const scene = p_world.v_scene;
+    const r = p_world.renderer;
+    if (r) r.setClearColor(horizon);
+
+    const fog = new THREE.Fog(horizon.clone(), fogNearMax, 6250);
+    scene.fog = fog;
+
+    const mat = new THREE.ShaderMaterial({
+        uniforms: {
+            uZenith: { value: zenith },
+            uHorizon: { value: horizon },
+            uGround: { value: ground },
+            uSunDir: { value: sunDir },
+        },
+        vertexShader: `
+            varying vec3 vDir;
+            void main() {
+                vDir = normalize(position);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }`,
+        fragmentShader: `
+            uniform vec3 uZenith, uHorizon, uGround, uSunDir;
+            varying vec3 vDir;
+            void main() {
+                vec3 d = normalize(vDir);
+                float h = d.y;
+                vec3 col = h >= 0.0
+                    ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55))
+                    : mix(uHorizon, uGround, clamp(-h * 6.0, 0.0, 1.0));
+                float s = max(dot(d, uSunDir), 0.0);
+                col += vec3(1.0, 0.92, 0.75) * (pow(s, 8.0) * 0.18 + pow(s, 64.0) * 0.35);
+                col = mix(col, vec3(1.0, 0.98, 0.9), smoothstep(0.9993, 0.9997, s));
+                gl_FragColor = vec4(col, 1.0);
+            }`,
+        side: THREE.BackSide,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+    });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
+    sky.name = name;
+    sky.renderOrder = -1000;
+    sky.frustumCulled = false;
+    scene.add(sky);
+
+    // views use different far planes (5000 m main view, 1000 m vehicle
+    // cameras): fit the sky dome and the fog to each camera
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = (renderer, p_scene, camera, target) => {
+        if (typeof prev === 'function') prev(renderer, p_scene, camera, target);
+        const far = camera.far || 5000;
+        sky.position.copy(camera.position);
+        sky.scale.setScalar(far * 0.9);
+        sky.updateMatrixWorld();
+        fog.near = Math.min(fogNearMax, far * 0.25);
+        fog.far = far * 1.25;      // ~80% haze at the far plane, the sky dome hides the rest
+    };
+    return fog;
+}
+
+/* 14 m concrete landing pad (ring + H) at home; returns the mesh */
+export function fn_makeHelipad(p_renderer, p_seed = SEED, p_tint = [168, 166, 160]) {
+    const N = 512, c = _canvas(N, N), ctx = c.getContext('2d');
+    const img = ctx.createImageData(N, N), d = img.data;
+    for (let y = 0; y < N; ++y) {
+        for (let x = 0; x < N; ++x) {
+            const k = (y * N + x) * 4;
+            const n = 0.82 + 0.12 * _fbm(x / 20, y / 20, p_seed + 81, 3) + 0.08 * _hash2(x, y, p_seed + 82);
+            d[k] = p_tint[0] * n; d[k + 1] = p_tint[1] * n; d[k + 2] = p_tint[2] * n; d[k + 3] = 255;
+        }
+    }
+    ctx.putImageData(img, 0, 0);
+    // slab joints
+    ctx.strokeStyle = 'rgba(60,60,60,0.5)'; ctx.lineWidth = 2;
+    for (let s = N / 4; s < N; s += N / 4) {
+        ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(s, N); ctx.moveTo(0, s); ctx.lineTo(N, s); ctx.stroke();
+    }
+    // yellow ring + white H
+    ctx.strokeStyle = 'rgb(236,190,40)'; ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.arc(N / 2, N / 2, N * 0.38, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgb(245,245,240)';
+    ctx.fillRect(N * 0.33, N * 0.27, N * 0.08, N * 0.46);
+    ctx.fillRect(N * 0.59, N * 0.27, N * 0.08, N * 0.46);
+    ctx.fillRect(N * 0.33, N * 0.46, N * 0.34, N * 0.08);
+    // tyre marks
+    ctx.strokeStyle = 'rgba(30,30,30,0.18)'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(N * 0.55, N * 0.6, N * 0.3, 0.3, 1.6); ctx.stroke();
+    // edge stripes
+    ctx.strokeStyle = 'rgba(245,245,240,0.9)'; ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, N - 16, N - 16);
+
+    const tex = _canvasTexture(c, p_renderer, false);
+    const size = 14;
+    const geo = new THREE.PlaneGeometry(size, size);
+    geo.rotateX(-Math.PI / 2);
+    geo.rotateY(-Math.PI / 2);      // H reads upright for a pilot facing north
+    const mat = new THREE.MeshLambertMaterial({
+        map: tex, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -16,
+    });
+    const pad = new THREE.Mesh(geo, mat);
+    pad.position.set(0, 0.015, 0);
+    pad.name = 'home_pad';
+    pad.renderOrder = 1;
+    return pad;
+}
+
+/* lumpy round crown (icosahedron) with darker underside vertex colours */
+export function fn_crownGeometry(p_detail, p_seed, p_lump) {
+    let g = new THREE.IcosahedronGeometry(1, p_detail);
+    g.deleteAttribute('normal');
+    g.deleteAttribute('uv');
+    g = mergeVertices(g);
+    const p = g.attributes.position, col = new Float32Array(p.count * 3);
+    for (let k = 0; k < p.count; ++k) {
+        const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+        const n = _noise(x * 2.2 + 3, z * 2.2 + y * 1.7 + 3, p_seed);
+        const s = 1 + p_lump * (n - 0.5);
+        p.setXYZ(k, x * s, y * s * (y < 0 ? 0.7 : 1), z * s);
+        const shade = 0.55 + 0.45 * _smoothstep(-1, 0.9, y) + 0.1 * (_hash2(k, 1, p_seed) - 0.5);
+        col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = shade;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+}
+
+/* distance (m) from (x, z) to a polyline of [x, z] points */
+export function fn_distToPolyline(x, z, pts) {
+    let best = Infinity;
+    for (let i = 0; i + 1 < pts.length; ++i) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+        const minx = Math.min(ax, bx) - best, maxx = Math.max(ax, bx) + best;
+        if (x < minx || x > maxx) continue;
+        const minz = Math.min(az, bz) - best, maxz = Math.max(az, bz) + best;
+        if (z < minz || z > maxz) continue;
+        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2));
+        const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+        if (d < best) best = d;
+    }
+    return best;
+}
+
 // ---------------------------------------------------------------------------
+
+/* shared helpers for other procedural worlds (desert_world.js) */
+export const GroundKit = {
+    hash2: _hash2, smoothstep: _smoothstep, noise: _noise, fbm: _fbm, rng: _rng,
+    canvas: _canvas, canvasTexture: _canvasTexture, rgb: _rgb, addGroundDetail: _addGroundDetail,
+};
 
 export class GreenWorld {
 
@@ -164,6 +323,7 @@ export class GreenWorld {
         this.m_world = p_world;
         this.m_group = new THREE.Group();
         this.m_group.name = 'green_world';
+        this.m_flatRadius = FLAT_RADIUS_M;
         this.m_rand = _rng(SEED);
         this.m_lastMs = performance.now();
         this.m_roads = [];         // { pts: [[x,z]...], half_m }
@@ -228,7 +388,7 @@ export class GreenWorld {
     fn_isFreeSpot(x, z, p_margin_m = 0) {
         if (Math.hypot(x, z) < 30 + p_margin_m) return false;
         for (const road of this.m_roads) {
-            if (this.#fn_distToPolyline(x, z, road.pts) < road.half_m + 2 + p_margin_m) return false;
+            if (fn_distToPolyline(x, z, road.pts) < road.half_m + 2 + p_margin_m) return false;
         }
         if (this.m_pond) {
             const d = Math.hypot(x - this.m_pond.cx, z - this.m_pond.cz);
@@ -242,63 +402,10 @@ export class GreenWorld {
     // ------------------------------------------------------------------
 
     #fn_sky(scene) {
-        const r = this.m_world.renderer;
-        if (r) r.setClearColor(HORIZON_COLOR);
-
-        this.m_fog = new THREE.Fog(HORIZON_COLOR.clone(), 1300, 6250);
-        scene.fog = this.m_fog;
-
-        const mat = new THREE.ShaderMaterial({
-            uniforms: {
-                uZenith: { value: ZENITH_COLOR },
-                uHorizon: { value: HORIZON_COLOR },
-                uGround: { value: GROUND_HAZE_COLOR },
-                uSunDir: { value: SUN_DIR },
-            },
-            vertexShader: `
-                varying vec3 vDir;
-                void main() {
-                    vDir = normalize(position);
-                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                }`,
-            fragmentShader: `
-                uniform vec3 uZenith, uHorizon, uGround, uSunDir;
-                varying vec3 vDir;
-                void main() {
-                    vec3 d = normalize(vDir);
-                    float h = d.y;
-                    vec3 col = h >= 0.0
-                        ? mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55))
-                        : mix(uHorizon, uGround, clamp(-h * 6.0, 0.0, 1.0));
-                    float s = max(dot(d, uSunDir), 0.0);
-                    col += vec3(1.0, 0.92, 0.75) * (pow(s, 8.0) * 0.18 + pow(s, 64.0) * 0.35);
-                    col = mix(col, vec3(1.0, 0.98, 0.9), smoothstep(0.9993, 0.9997, s));
-                    gl_FragColor = vec4(col, 1.0);
-                }`,
-            side: THREE.BackSide,
-            depthTest: false,
-            depthWrite: false,
-            fog: false,
+        this.m_fog = fn_makeSky(this.m_world, {
+            zenith: ZENITH_COLOR, horizon: HORIZON_COLOR, ground: GROUND_HAZE_COLOR,
+            sunDir: SUN_DIR, name: 'green_sky',
         });
-        const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
-        sky.name = 'green_sky';
-        sky.renderOrder = -1000;
-        sky.frustumCulled = false;
-        scene.add(sky);
-        this.m_sky = sky;
-
-        // views use different far planes (5000 m main view, 1000 m vehicle
-        // cameras): fit the sky dome and the fog to each camera
-        const prev = scene.onBeforeRender;
-        scene.onBeforeRender = (renderer, p_scene, camera, target) => {
-            if (typeof prev === 'function') prev(renderer, p_scene, camera, target);
-            const far = camera.far || 5000;
-            sky.position.copy(camera.position);
-            sky.scale.setScalar(far * 0.9);
-            sky.updateMatrixWorld();
-            this.m_fog.near = Math.min(1300, far * 0.25);
-            this.m_fog.far = far * 1.25;      // ~80% haze at the far plane, the sky dome hides the rest
-        };
     }
 
     #fn_lights() {
@@ -927,72 +1034,14 @@ export class GreenWorld {
     }
 
     #fn_pad() {
-        const N = 512, c = _canvas(N, N), ctx = c.getContext('2d');
-        const img = ctx.createImageData(N, N), d = img.data;
-        for (let y = 0; y < N; ++y) {
-            for (let x = 0; x < N; ++x) {
-                const k = (y * N + x) * 4;
-                const n = 0.82 + 0.12 * _fbm(x / 20, y / 20, SEED + 81, 3) + 0.08 * _hash2(x, y, SEED + 82);
-                d[k] = 168 * n; d[k + 1] = 166 * n; d[k + 2] = 160 * n; d[k + 3] = 255;
-            }
-        }
-        ctx.putImageData(img, 0, 0);
-        // slab joints
-        ctx.strokeStyle = 'rgba(60,60,60,0.5)'; ctx.lineWidth = 2;
-        for (let s = N / 4; s < N; s += N / 4) {
-            ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(s, N); ctx.moveTo(0, s); ctx.lineTo(N, s); ctx.stroke();
-        }
-        // yellow ring + white H
-        ctx.strokeStyle = 'rgb(236,190,40)'; ctx.lineWidth = 22;
-        ctx.beginPath(); ctx.arc(N / 2, N / 2, N * 0.38, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = 'rgb(245,245,240)';
-        ctx.fillRect(N * 0.33, N * 0.27, N * 0.08, N * 0.46);
-        ctx.fillRect(N * 0.59, N * 0.27, N * 0.08, N * 0.46);
-        ctx.fillRect(N * 0.33, N * 0.46, N * 0.34, N * 0.08);
-        // tyre marks
-        ctx.strokeStyle = 'rgba(30,30,30,0.18)'; ctx.lineWidth = 10;
-        ctx.beginPath(); ctx.arc(N * 0.55, N * 0.6, N * 0.3, 0.3, 1.6); ctx.stroke();
-        // edge stripes
-        ctx.strokeStyle = 'rgba(245,245,240,0.9)'; ctx.lineWidth = 10;
-        ctx.strokeRect(8, 8, N - 16, N - 16);
-
-        const tex = _canvasTexture(c, this.m_world.renderer, false);
-        const size = 14;
-        const geo = new THREE.PlaneGeometry(size, size);
-        geo.rotateX(-Math.PI / 2);
-        geo.rotateY(-Math.PI / 2);      // H reads upright for a pilot facing north
-        const mat = new THREE.MeshLambertMaterial({
-            map: tex, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -16,
-        });
-        const pad = new THREE.Mesh(geo, mat);
-        pad.position.set(0, 0.015, 0);
+        const pad = fn_makeHelipad(this.m_world.renderer);
         pad.name = 'green_home_pad';
-        pad.renderOrder = 1;
         this.m_group.add(pad);
     }
 
     // ------------------------------------------------------------------
     // trees, bushes, rocks, grass, clouds
     // ------------------------------------------------------------------
-
-    #fn_crownGeometry(p_detail, p_seed, p_lump) {
-        let g = new THREE.IcosahedronGeometry(1, p_detail);
-        g.deleteAttribute('normal');
-        g.deleteAttribute('uv');
-        g = mergeVertices(g);
-        const p = g.attributes.position, col = new Float32Array(p.count * 3);
-        for (let k = 0; k < p.count; ++k) {
-            const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
-            const n = _noise(x * 2.2 + 3, z * 2.2 + y * 1.7 + 3, p_seed);
-            const s = 1 + p_lump * (n - 0.5);
-            p.setXYZ(k, x * s, y * s * (y < 0 ? 0.7 : 1), z * s);
-            const shade = 0.55 + 0.45 * _smoothstep(-1, 0.9, y) + 0.1 * (_hash2(k, 1, p_seed) - 0.5);
-            col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = shade;
-        }
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        g.computeVertexNormals();
-        return g;
-    }
 
     #fn_coniferGeometry() {
         const parts = [];
@@ -1023,7 +1072,7 @@ export class GreenWorld {
         trunks.count = 0;
 
         const crownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-        const broadGeo = this.#fn_crownGeometry(1, SEED + 91, 0.55);
+        const broadGeo = fn_crownGeometry(1, SEED + 91, 0.55);
         const conifGeo = this.#fn_coniferGeometry();
         // detailed crowns only near home, where cameras come close
         const isFar = (t) => t.far || Math.hypot(t.x, t.z) > 550;
@@ -1031,7 +1080,7 @@ export class GreenWorld {
         const farBroad = trees.filter(t => t.kind !== 1 && isFar(t));
         const balls = new THREE.InstancedMesh(broadGeo, crownMat, Math.max(1, broad.length));
         // far trees are seen from hundreds of metres: a 20-triangle crown is enough
-        const farBalls = new THREE.InstancedMesh(this.#fn_crownGeometry(0, SEED + 93, 0.4), crownMat, Math.max(1, farBroad.length));
+        const farBalls = new THREE.InstancedMesh(fn_crownGeometry(0, SEED + 93, 0.4), crownMat, Math.max(1, farBroad.length));
         const cones = new THREE.InstancedMesh(conifGeo, crownMat.clone(), Math.max(1, conif.length));
         const coneMat = cones.material; coneMat.side = THREE.DoubleSide;
 
@@ -1063,7 +1112,7 @@ export class GreenWorld {
         balls.count = ib; cones.count = ic; farBalls.count = ifb; trunks.count = it;
 
         // bushes reuse the crown geometry
-        const bushes = new THREE.InstancedMesh(this.#fn_crownGeometry(0, SEED + 92, 0.5),
+        const bushes = new THREE.InstancedMesh(fn_crownGeometry(0, SEED + 92, 0.5),
             new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, this.m_bushes.length));
         let ik = 0;
         for (const b of this.m_bushes) {
@@ -1145,7 +1194,7 @@ export class GreenWorld {
             if (r <= 30) {
                 // keep the pad apron and the track mouth clear
                 if (Math.abs(x) < 9 && Math.abs(z) < 9) continue;
-                if (this.#fn_distToPolyline(x, z, this.m_roads[2].pts) < 3) continue;
+                if (fn_distToPolyline(x, z, this.m_roads[2].pts) < 3) continue;
             }
             spots.push([x, z, 0.35 + rnd() * 0.45, rnd(), 0]);
         }
@@ -1205,23 +1254,5 @@ export class GreenWorld {
             this.m_clouds.push(sp);
             this.m_group.add(sp);
         }
-    }
-
-    // ------------------------------------------------------------------
-
-    #fn_distToPolyline(x, z, pts) {
-        let best = Infinity;
-        for (let i = 0; i + 1 < pts.length; ++i) {
-            const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-            const minx = Math.min(ax, bx) - best, maxx = Math.max(ax, bx) + best;
-            if (x < minx || x > maxx) continue;
-            const minz = Math.min(az, bz) - best, maxz = Math.max(az, bz) + best;
-            if (z < minz || z > maxz) continue;
-            const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-            const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2));
-            const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
-            if (d < best) best = d;
-        }
-        return best;
     }
 }

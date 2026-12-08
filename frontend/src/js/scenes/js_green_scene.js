@@ -3,7 +3,8 @@ import { getMetersPerDegreeLng, metersPerDegreeLat, _map_lat, _map_lng } from '.
 import { CBaseScene } from './js_base_scene.js';
 import { Building } from '../physical_objects/js_building.js';
 import SimObject from '../js_object.js';
-import { GreenWorld, FLAT_RADIUS_M, fn_greenClassicRequested } from '../world/green_world.js';
+import { GreenWorld, fn_groundStyle } from '../world/green_world.js';
+import { DesertWorld } from '../world/desert_world.js';
 
 const PI_div_2 = Math.PI / 2;
 
@@ -15,6 +16,8 @@ const PI_div_2 = Math.PI / 2;
 *   (buildings, cars, planes, airports) work as before; objects that
 *   stand on the ground spawn only inside the flat play area.
 *
+*   ?ground=desert (or window.groundStyle = 'desert', index_4w_desert.html):
+*   the dune desert of world/desert_world.js, same hooks.
 *   ?ground=classic: the old flat forest PNG tiles under ambient light.
 *********************************************************************************** */
 export class CGrassScene extends CBaseScene {
@@ -24,8 +27,11 @@ export class CGrassScene extends CBaseScene {
         this.m_max_titles_lat = 2;
         this.m_max_titles_lng = 2;
         this.zoomLevel = 16;
-        this.m_classic = fn_greenClassicRequested();
-        this.m_green = this.m_classic ? null : new GreenWorld(worldInstance);
+        const style = fn_groundStyle();
+        this.m_classic = style === 'classic';
+        // m_green: the procedural world (countryside or desert); null in classic mode
+        this.m_green = this.m_classic ? null
+            : (style === 'desert' ? new DesertWorld(worldInstance) : new GreenWorld(worldInstance));
     }
 
     init(p_XZero, p_YZero) {
@@ -49,7 +55,7 @@ export class CGrassScene extends CBaseScene {
     /* true when a ground object at (x north, z east) stands on the flat play area */
     _onFlatGround(p_x, p_z, p_margin_m = 0) {
         if (!this.m_green) return true;
-        return Math.hypot(p_x, p_z) < FLAT_RADIUS_M - p_margin_m;
+        return Math.hypot(p_x, p_z) < this.m_green.m_flatRadius - p_margin_m;
     }
 
     _addCar(p_id, p_x, p_y, p_radius) {

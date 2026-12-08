@@ -195,6 +195,14 @@ of home; the hills start outside that radius. Random buildings, cars
 and parked planes spawn only on the flat area. `?ground=classic` gives
 the old flat forest tiles. Code: `frontend/src/js/world/green_world.js`.
 
+`index_4w_desert.html` (or `index_4w.html?ground=desert`) draws a desert
+in the same scene: a flat gravel pan around home with the landing pad, a
+graded airstrip with marker stones and a windsock, tyre tracks, a dry
+wash, a small camp, shrubs, rocks and an oasis with date palms and
+water. Sand dunes with steep, shaded slip faces start 600 m from home
+(the pan stays exactly flat at y = 0 inside that radius), and flat-top
+mesas stand on the horizon. Code: `frontend/src/js/world/desert_world.js`.
+
 `&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
 monitor: one unit camera full screen at the spec resolution with the
 frame_no strip and four corner marks, and a `C`-key checkerboard page
