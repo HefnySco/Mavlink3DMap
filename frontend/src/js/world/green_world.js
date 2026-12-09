@@ -857,7 +857,7 @@ export class GreenWorld {
     }
 
     #fn_hills() {
-        const N = this.m_lite ? OUTER_SEGS / 2 : OUTER_SEGS, H = OUTER_HALF_M, step = 2 * H / N, nv = N + 1;
+        const N = this.m_lite ? Math.round(OUTER_SEGS / 2) : OUTER_SEGS, H = OUTER_HALF_M, step = 2 * H / N, nv = N + 1;
         const pos = new Float32Array(nv * nv * 3);
         const col = new Float32Array(nv * nv * 3);
         const heights = new Float32Array(nv * nv);

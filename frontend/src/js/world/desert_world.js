@@ -109,7 +109,7 @@ export class DesertWorld {
         this.#fn_place();
         this.m_detail = this.#fn_rippleTexture();
         this.#fn_pan();
-        this.#fn_dunes(NEAR_HALF_M, this.m_lite ? NEAR_SEGS * 2 / 3 : NEAR_SEGS, 'desert_dunes_near', true);
+        this.#fn_dunes(NEAR_HALF_M, this.m_lite ? Math.round(NEAR_SEGS * 2 / 3) : NEAR_SEGS, 'desert_dunes_near', true);
         this.#fn_dunes(FAR_HALF_M, FAR_SEGS, 'desert_dunes_far', false);
         this.#fn_oasisWater();
         const pad = fn_makeHelipad(this.m_world.renderer, SEED, [178, 166, 148]);
