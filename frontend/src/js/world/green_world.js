@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { mergeBufferGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PropIndex } from './prop_index.js';
 
 export const FLAT_RADIUS_M = 1200;        // ground is exactly y = 0 inside this radius
 const HILL_RAMP_M = 1000;                 // hills grow to full height over this distance
@@ -319,8 +320,14 @@ export const GroundKit = {
 
 export class GreenWorld {
 
-    constructor(p_world) {
+    /**
+     * @param p_world C_World (v_scene, renderer)
+     * @param p_opts  { lite }: lite = render-farm level of detail (SL-0263)
+     */
+    constructor(p_world, p_opts = {}) {
         this.m_world = p_world;
+        this.m_lite = !!p_opts.lite;
+        this.m_props = null;       // PropIndex, built on the first clear call
         this.m_group = new THREE.Group();
         this.m_group.name = 'green_world';
         this.m_flatRadius = FLAT_RADIUS_M;
@@ -383,6 +390,14 @@ export class GreenWorld {
 
     /* terrain height (m) at x north, z east */
     fn_heightAt(x, z) { return fn_greenHeightAt(x, z); }
+
+    /* clear zones (SL-0263): hide the decoration that reaches into them */
+    fn_clearCircle(x, z, r_m) { return this.#fn_propIndex().fn_clearCircle(x, z, r_m); }
+    fn_clearPolygon(pts, margin_m = 0) { return this.#fn_propIndex().fn_clearPolygon(pts, margin_m); }
+    #fn_propIndex() {
+        if (!this.m_props) this.m_props = new PropIndex(this.m_group);
+        return this.m_props;
+    }
 
     /* true when (x, z) is clear of the pad, the roads and the pond by p_margin_m */
     fn_isFreeSpot(x, z, p_margin_m = 0) {
@@ -842,7 +857,7 @@ export class GreenWorld {
     }
 
     #fn_hills() {
-        const N = OUTER_SEGS, H = OUTER_HALF_M, step = 2 * H / N, nv = N + 1;
+        const N = this.m_lite ? OUTER_SEGS / 2 : OUTER_SEGS, H = OUTER_HALF_M, step = 2 * H / N, nv = N + 1;
         const pos = new Float32Array(nv * nv * 3);
         const col = new Float32Array(nv * nv * 3);
         const heights = new Float32Array(nv * nv);
@@ -1072,7 +1087,7 @@ export class GreenWorld {
         trunks.count = 0;
 
         const crownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-        const broadGeo = fn_crownGeometry(1, SEED + 91, 0.55);
+        const broadGeo = fn_crownGeometry(this.m_lite ? 0 : 1, SEED + 91, 0.55);
         const conifGeo = this.#fn_coniferGeometry();
         // detailed crowns only near home, where cameras come close
         const isFar = (t) => t.far || Math.hypot(t.x, t.z) > 550;
@@ -1124,6 +1139,7 @@ export class GreenWorld {
         bushes.count = ik;
 
         for (const im of [trunks, balls, farBalls, cones, bushes]) {
+            im.userData.propPad = im === bushes ? 3 : 8;      // crown reach (m)
             im.instanceMatrix.needsUpdate = true;
             if (im.instanceColor) im.instanceColor.needsUpdate = true;
             im.frustumCulled = false;
@@ -1156,6 +1172,7 @@ export class GreenWorld {
         rocks.instanceMatrix.needsUpdate = true;
         rocks.instanceColor.needsUpdate = true;
         rocks.frustumCulled = false;
+        rocks.userData.propPad = 2.5;
         this.m_group.add(rocks);
     }
 
@@ -1187,7 +1204,8 @@ export class GreenWorld {
         for (let k = 0; k < geo.attributes.normal.count; ++k) geo.attributes.normal.setXYZ(k, 0, 1, 0);
 
         const spots = [];
-        for (let k = 0; k < 6000; ++k) {
+        const tufts = this.m_lite ? 3000 : 6000;
+        for (let k = 0; k < tufts; ++k) {
             const a = rnd() * Math.PI * 2, r = 9 + Math.pow(rnd(), 0.7) * 150;
             const x = Math.cos(a) * r, z = Math.sin(a) * r;
             if (r > 30 && !this.fn_isFreeSpot(x, z, 0)) continue;
@@ -1225,6 +1243,7 @@ export class GreenWorld {
         im.instanceColor.needsUpdate = true;
         im.frustumCulled = false;
         im.name = 'green_grass';
+        im.userData.propPad = 1.5;
         this.m_group.add(im);
     }
 

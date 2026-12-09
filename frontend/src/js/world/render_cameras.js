@@ -43,6 +43,9 @@ export class RenderCameras {
         this.m_rigs = [];               // one per hello camera unit
         this.m_timer = null;
         this.m_blackMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        // SL-0263: alpha cut-out foliage (grass, fronds) occludes only
+        // where its texture is opaque - one black twin per source material
+        this.m_blackCutMats = new Map();
         this.m_tidMats = new Map();     // tid -> flat-colour material
         this.m_stats = { sent: 0, idpass: 0, lastFps: 0 };
     }
@@ -182,12 +185,35 @@ export class RenderCameras {
 
     /* D5 visibility truth: quarter-res pass with entities recoloured to
      * unique flats and every other mesh in occluding black. */
+    /* black occluder for a mesh material: the shared flat black, or for
+       an alpha-tested textured material a black twin that keeps the
+       texture's cut-out (SL-0263) */
+    _blackFor(mat) {
+        if (Array.isArray(mat) || !mat || !mat.map || !(mat.alphaTest > 0))
+            return this.m_blackMat;
+        let twin = this.m_blackCutMats.get(mat);
+        if (!twin) {
+            twin = new THREE.MeshBasicMaterial({
+                color: 0x000000, map: mat.map, alphaTest: mat.alphaTest,
+                side: mat.side });
+            this.m_blackCutMats.set(mat, twin);
+        }
+        return twin;
+    }
+
     _idPass(rig) {
         const renderer = this.world.renderer;
         const scene = this.world.v_scene;
         const saved = new Map();
         const black = this.m_blackMat;
         const entityMeshes = this._entityMeshSet();
+        // SL-0263: the green/desert worlds set fog and a sky clear colour;
+        // ID colours must reach the target exact, on black
+        const savedFog = scene.fog;
+        const savedClear = renderer.getClearColor(new THREE.Color());
+        const savedAlpha = renderer.getClearAlpha();
+        scene.fog = null;
+        renderer.setClearColor(0x000000, 1);
 
         scene.traverse((o) => {
             if (!o.isMesh && !o.isSprite && !o.isCSS2DObject) return;
@@ -202,7 +228,7 @@ export class RenderCameras {
                 }
                 o.material = mat; o.visible = true;
             } else if (o.isMesh) {
-                o.material = black;
+                o.material = this._blackFor(o.material);
             } else {
                 o.visible = false;      // labels/sprites off the ID frame
             }
@@ -217,6 +243,8 @@ export class RenderCameras {
 
         // restore
         saved.forEach((s, o) => { o.material = s.mat; o.visible = s.vis; });
+        scene.fog = savedFog;
+        renderer.setClearColor(savedClear, savedAlpha);
         renderer.setRenderTarget(null);
 
         // per-entity: count exact-colour pixels, bbox

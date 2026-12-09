@@ -203,6 +203,15 @@ water. Sand dunes with steep, shaded slip faces start 600 m from home
 (the pan stays exactly flat at y = 0 inside that radius), and flat-top
 mesas stand on the horizon. Code: `frontend/src/js/world/desert_world.js`.
 
+With `?world=`, `&scene=green` or `&scene=desert` puts the same
+countryside or desert under the world stream (viewer and render farm);
+without `&scene` the world scene keeps its plain green plane. The world
+YAML stays the truth: the procedural trees, bushes, rocks, palms and
+grass keep 15 m away from every truth entity, 10 m away from every world
+area, and out of every obstacle footprint. With `&render=cameras` the
+world uses a lighter level of detail. See
+[docs/WORLDSTREAM.md](docs/WORLDSTREAM.md#renderer-ground-scene).
+
 `&render=monitor&unit=<name|sysid>` turns the page into the phone-rig
 monitor: one unit camera full screen at the spec resolution with the
 frame_no strip and four corner marks, and a `C`-key checkerboard page

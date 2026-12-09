@@ -21,6 +21,8 @@ import { RenderCameras } from '../world/render_cameras.js';
 import { RenderMonitor } from '../world/render_monitor.js';
 import { fn_makeWorldConverter } from '../world/geo.js';
 import { IslandWorld, fn_islandRequested } from '../world/island_world.js';
+import { GreenWorld } from '../world/green_world.js';
+import { DesertWorld } from '../world/desert_world.js';
 import { PhysicsRig } from '../world/physics_rig.js';
 import { EVENTS as js_event } from '../js_eventList.js';
 import { js_eventEmitter } from '../js_eventEmitter.js';
@@ -29,6 +31,24 @@ const PI_div_2 = Math.PI / 2;
 const TICK_MS = 100;                    // stream ticks arrive at 10 Hz
 const DETECTION_MARKER_MAX = 40;
 const TARGET_RING_RADIUS_M = 5.0;
+
+/* SL-0263 clear zones: the world YAML is the truth, so the procedural
+   green/desert decoration keeps out of these (metres) */
+const CLEAR_ENTITY_M = 15;              // around every truth entity
+const CLEAR_AREA_M = 10;                // around every world area polygon
+const CLEAR_OBSTACLE_M = 0;             // inside every obstacle polygon
+const CLEAR_MOVE_M = 2;                 // re-clear a moving entity after this
+
+/* &scene=green|desert -> that ground, else null (island and the plain
+   plane are handled apart) */
+function fn_proceduralGround() {
+    let v = null;
+    try {
+        v = new URLSearchParams(window.location.search || '').get('scene');
+    } catch (_) { /* no window: plain plane */ }
+    v = (v || '').trim().toLowerCase();
+    return (v === 'green' || v === 'desert') ? v : null;
+}
 
 /* AN-0211 phone rig: cls pad carries the real de_precland board
    textures (rendered from droneengage_precision_landing's
@@ -89,6 +109,10 @@ export class CWorldStreamScene extends CBaseScene {
         this.m_detectionMarkers = [];
         this.m_overlay = null;
         this.m_obstacleGroup = null;
+        // SL-0263: &scene=green|desert procedural ground + its clear zones
+        this.m_groundStyle = fn_proceduralGround();
+        this.m_ground = null;
+        this.m_clearedAt = new Map();     // entity id -> {x, z} last cleared
         this.m_hudEl = null;
         this.m_hudRows = new Map();       // tid -> div
         this.m_hudStatus = null;
@@ -136,6 +160,8 @@ export class CWorldStreamScene extends CBaseScene {
     fn_onNewTileCreated(_x, _y) { }
 
     _addLights() {
+        // the green and desert worlds bring their own sky, sun and fog
+        if (this.m_groundStyle) return;
         this.world.v_scene.add(new THREE.AmbientLight(0xffffff, 0.65));
         const sun = new THREE.DirectionalLight(0xffffff, 0.8);
         sun.position.set(200, 400, 100);
@@ -173,6 +199,7 @@ export class CWorldStreamScene extends CBaseScene {
         this._buildObstacles(msg.obstacles || []);
         this.m_physicsRig.fn_onHello(msg);
         this._buildAreas(msg.areas || {});
+        this._clearGroundZones(msg);
         for (const e of (msg.entities || [])) {
             this.m_entitySpecs.set(e.id, e);
             this._hudAddEntity(e.id, e.cls);
@@ -216,6 +243,7 @@ export class CWorldStreamScene extends CBaseScene {
 
     _onFrame() {
         if (this.m_island) this.m_island.fn_update();
+        if (this.m_ground) this.m_ground.fn_update();
         if (!this.m_converter) return;
         this.m_physicsRig.fn_onFrame();
         if (this.m_monitor) this.m_monitor.fn_onFrame();
@@ -239,6 +267,16 @@ export class CWorldStreamScene extends CBaseScene {
         if (fn_islandRequested()) {
             this.m_island = new IslandWorld(this.world);
             this.m_island.fn_load();
+            return;
+        }
+        // &scene=green|desert (SL-0263): the countryside or the desert;
+        // the render farm gets the lighter level of detail
+        if (this.m_groundStyle) {
+            const opts = { lite: this.m_renderMode === 'cameras' };
+            this.m_ground = this.m_groundStyle === 'desert'
+                ? new DesertWorld(this.world, opts)
+                : new GreenWorld(this.world, opts);
+            this.m_ground.fn_load();
             return;
         }
         const geometry = new THREE.PlaneGeometry(4000, 4000);
@@ -394,8 +432,41 @@ export class CWorldStreamScene extends CBaseScene {
 
     // ----------------------------------------------------- entities
 
+    /* SL-0263: hide the procedural decoration that reaches into a world
+       area (CLEAR_AREA_M) or an obstacle footprint - the world's own
+       canopy and building meshes stand there */
+    _clearGroundZones(msg) {
+        if (!this.m_ground) return;
+        const toXZ = (poly) => poly.map(([lat, lng]) => {
+            const { x, z } = this.m_converter.fn_latLngToXZ(lat, lng);
+            return [x, z];
+        });
+        let n = 0;
+        for (const obs of (msg.obstacles || [])) {
+            if (obs.poly && obs.poly.length >= 3)
+                n += this.m_ground.fn_clearPolygon(toXZ(obs.poly), CLEAR_OBSTACLE_M);
+        }
+        for (const spec of Object.values(msg.areas || {})) {
+            const poly = spec && (spec.poly || spec.polygon);
+            if (Array.isArray(poly) && poly.length >= 3)
+                n += this.m_ground.fn_clearPolygon(toXZ(poly), CLEAR_AREA_M);
+        }
+        console.log(`[world] ${this.m_groundStyle} ground: ${n} props cleared for areas/obstacles`);
+    }
+
+    /* SL-0263: keep the decoration CLEAR_ENTITY_M away from a truth
+       entity - static ones on their first tick, moving ones as they go */
+    _clearAroundEntity(id, x, z) {
+        if (!this.m_ground) return;
+        const last = this.m_clearedAt.get(id);
+        if (last && Math.hypot(x - last.x, z - last.z) < CLEAR_MOVE_M) return;
+        this.m_clearedAt.set(id, { x, z });
+        this.m_ground.fn_clearCircle(x, z, CLEAR_ENTITY_M);
+    }
+
     _updateEntity(e, now) {
         const { x, z } = this.m_converter.fn_latLngToXZ(e.lat, e.lng);
+        this._clearAroundEntity(e.id, x, z);
         const y = e.alt_m || 0;
         let rec = this.m_entities.get(e.id);
         if (!rec) {

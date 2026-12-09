@@ -148,3 +148,37 @@ can key on a kind the stream itself does not know.
 4. **Truth is append-only.** Events land in `truth.jsonl` in arrival
    order; late or out-of-order `t_ms` values are legal — assertions
    compare, they do not reorder.
+
+## Renderer ground (`&scene=`)
+
+This section is renderer-side only; the wire contract above does not
+change. Mavlink3DMap draws the world stream on one of these grounds:
+
+| URL | Ground |
+|---|---|
+| (no `&scene`) | plain green plane (the default) |
+| `&scene=island` | sea and the rescue island |
+| `&scene=green` | procedural countryside (`world/green_world.js`) |
+| `&scene=desert` | procedural desert, flat gravel pan to 600 m (`world/desert_world.js`) |
+
+Origin `[lat, lng]` of `hello` is the centre of the green and desert
+grounds, at y = 0. The ground is flat at y = 0 within 1200 m (green) or
+600 m (desert) of the origin, so keep the world inside that radius.
+
+**Clear zones.** The decoration is random, but `hello` and the ticks are
+the truth. So the renderer hides every procedural tree, bush, rock, palm,
+tent and grass tuft that reaches:
+
+- within 15 m of a truth entity (static entities on their first tick,
+  moving entities while they move),
+- within 10 m of a world area polygon,
+- inside an obstacle footprint (the world draws its own canopy and
+  building there).
+
+**ID pass.** Alpha cut-out foliage (grass, fronds) occludes only where
+its texture is opaque, on both faces, the same as in the colour frame.
+Fog and the sky clear colour are off in the ID pass.
+
+**Render farm.** With `&render=cameras` the green and desert grounds use
+a lighter level of detail (lower crown and dune detail, half the grass).
+

@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeBufferGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GroundKit, fn_makeSky, fn_makeHelipad, fn_crownGeometry } from './green_world.js';
+import { PropIndex } from './prop_index.js';
 
 const { hash2, smoothstep, noise, fbm, rng, canvas, canvasTexture, rgb, addGroundDetail } = GroundKit;
 
@@ -69,8 +70,14 @@ export function fn_desertHeightAt(x, z) {
 
 export class DesertWorld {
 
-    constructor(p_world) {
+    /**
+     * @param p_world C_World (v_scene, renderer)
+     * @param p_opts  { lite }: lite = render-farm level of detail (SL-0263)
+     */
+    constructor(p_world, p_opts = {}) {
         this.m_world = p_world;
+        this.m_lite = !!p_opts.lite;
+        this.m_props = null;       // PropIndex, built on the first clear call
         this.m_group = new THREE.Group();
         this.m_group.name = 'desert_world';
         this.m_flatRadius = DESERT_FLAT_RADIUS_M;
@@ -102,7 +109,7 @@ export class DesertWorld {
         this.#fn_place();
         this.m_detail = this.#fn_rippleTexture();
         this.#fn_pan();
-        this.#fn_dunes(NEAR_HALF_M, NEAR_SEGS, 'desert_dunes_near', true);
+        this.#fn_dunes(NEAR_HALF_M, this.m_lite ? NEAR_SEGS * 2 / 3 : NEAR_SEGS, 'desert_dunes_near', true);
         this.#fn_dunes(FAR_HALF_M, FAR_SEGS, 'desert_dunes_far', false);
         this.#fn_oasisWater();
         const pad = fn_makeHelipad(this.m_world.renderer, SEED, [178, 166, 148]);
@@ -129,6 +136,14 @@ export class DesertWorld {
     }
 
     fn_heightAt(x, z) { return fn_desertHeightAt(x, z); }
+
+    /* clear zones (SL-0263): hide the decoration that reaches into them */
+    fn_clearCircle(x, z, r_m) { return this.#fn_propIndex().fn_clearCircle(x, z, r_m); }
+    fn_clearPolygon(pts, margin_m = 0) { return this.#fn_propIndex().fn_clearPolygon(pts, margin_m); }
+    #fn_propIndex() {
+        if (!this.m_props) this.m_props = new PropIndex(this.m_group);
+        return this.m_props;
+    }
 
     /* true when (x, z) is clear of the pad, the airstrip, the oasis and the camp */
     fn_isFreeSpot(x, z, p_margin_m = 0) {
@@ -600,6 +615,7 @@ export class DesertWorld {
         im.instanceColor.needsUpdate = true;
         im.frustumCulled = false;
         im.name = 'desert_palms';
+        im.userData.propPad = 6;             // frond reach (m)
         this.m_group.add(im);
     }
 
@@ -607,7 +623,7 @@ export class DesertWorld {
         const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
         const col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
         if (this.m_shrubs.length) {
-            const shrubs = new THREE.InstancedMesh(fn_crownGeometry(1, SEED + 71, 0.8),
+            const shrubs = new THREE.InstancedMesh(fn_crownGeometry(this.m_lite ? 0 : 1, SEED + 71, 0.8),
                 new THREE.MeshLambertMaterial({ vertexColors: true }), this.m_shrubs.length);
             this.m_shrubs.forEach((b, i) => {
                 q.setFromAxisAngle(up, b.tone * 6.283);
@@ -622,6 +638,7 @@ export class DesertWorld {
             shrubs.instanceColor.needsUpdate = true;
             shrubs.frustumCulled = false;
             shrubs.name = 'desert_shrubs';
+            shrubs.userData.propPad = 2.5;
             this.m_group.add(shrubs);
         }
         if (this.m_rocks.length) {
@@ -648,6 +665,7 @@ export class DesertWorld {
             rocks.instanceColor.needsUpdate = true;
             rocks.frustumCulled = false;
             rocks.name = 'desert_rocks';
+            rocks.userData.propPad = 2.5;
             this.m_group.add(rocks);
         }
     }
@@ -670,6 +688,7 @@ export class DesertWorld {
             tent.rotation.y = t.yaw;
             tent.scale.set(t.s * 1.3, t.s * 0.75, t.s);
             tent.name = 'desert_tent';
+            tent.userData.propPad = 2 + t.s * 1.3;
             this.m_group.add(tent);
         }
         // windsock at the strip middle, blowing downwind (east)
@@ -690,6 +709,8 @@ export class DesertWorld {
         sock.rotation.x = Math.PI / 2 - 0.15;              // lies along +z, droops a little
         sock.position.set(wx, 5.8, wz + 1.6);
         sock.name = 'desert_windsock';
+        pole.userData.propPad = 1;
+        sock.userData.propPad = 3.5;
         this.m_group.add(pole, sock);
     }
 }
