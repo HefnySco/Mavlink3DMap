@@ -68,6 +68,15 @@ const PERSON_TEXTURE_URLS = [
 const CAR_TEXTURE_URL =
     new URL('../objects/textures/car.png', import.meta.url).href;
 const PERSON_HEIGHT_PER_SIZE = 3.4;    // size_m 0.5 -> ~1.7 m tall
+
+/* SL-0265 posed person (pose: standing | lying): a low-poly 3D body so a
+   camera sees the real silhouette from any angle - from straight above
+   too - and the ID pass paints exactly that shape. Clothes by id hash. */
+const POSE_SHIRTS = [0xc0392b, 0x2e5fa8, 0xe0b020, 0xe67e22, 0xe8e8e8,
+                     0x3d7a3a, 0x7f8c8d, 0x222222, 0x8e44ad, 0xd4ff2a];
+const POSE_TROUSERS = [0x1f2a44, 0x1a1a1a, 0x8b7d5a, 0x555b63, 0x34507a];
+const POSE_SKIN = [0xf1c8a8, 0xd9a57e, 0xb07850, 0x7a4b2c];
+const POSE_HAIR = [0x1d1712, 0x4a3220, 0x8a6a3a, 0xb8b0a0];
 const PERSON_ASPECT = 150 / 415;       // billboard crop w/h
 const CAR_ASPECT = 360 / 640;          // billboard crop w/h
 
@@ -528,6 +537,86 @@ export class CWorldStreamScene extends CBaseScene {
                  outlineY: h / 2 };
     }
 
+    /* SL-0265: a low-poly 3D person, feet at y 0, facing +z when
+     * standing; lying = on the back, face up, at a hashed yaw. Returns
+     * the spawn record parts {mat, outlineGeo, outlineY}; mat fans the
+     * occluded fade out to every body material. */
+    _spawnPosedPerson(group, e, pose, height_m) {
+        const k = height_m / 1.7;
+        const pick = (arr, salt) =>
+            arr[Math.floor(_hash01(`${e.id}:${salt}`) * arr.length)];
+        const mats = [pick(POSE_SHIRTS, 'shirt'), pick(POSE_TROUSERS, 'legs'),
+                      pick(POSE_SKIN, 'skin'), pick(POSE_HAIR, 'hair'),
+                      0x2b2b2b]
+            .map((c) => new THREE.MeshLambertMaterial({ color: c }));
+        const [shirt, trousers, skin, hair, shoes] = mats;
+        const lying = pose === 'lying';
+        const body = new THREE.Group();
+        const part = (geo, mat, x, y, z, rz = 0) => {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(x * k, y * k, z * k);
+            m.rotation.z = rz;
+            m.scale.setScalar(k);
+            body.add(m);
+            return m;
+        };
+        const limb = (r0, r1, len) => {
+            const g = new THREE.CylinderGeometry(r0, r1, len, 8);
+            g.translate(0, -len / 2, 0);           // pivot at the top
+            return g;
+        };
+        // legs, shoes, hips
+        for (const sx of [-1, 1]) {
+            part(limb(0.085, 0.065, 0.80), trousers, sx * 0.10, 0.88, 0,
+                 sx * (lying ? 0.10 : 0.03));
+            part(new THREE.BoxGeometry(0.11, 0.08, 0.24), shoes,
+                 sx * (lying ? 0.18 : 0.12), 0.04, 0.04);
+        }
+        part(new THREE.BoxGeometry(0.36, 0.20, 0.22), trousers, 0, 0.92, 0);
+        // torso, shoulders, arms, hands
+        const torso = new THREE.CylinderGeometry(0.20, 0.17, 0.56, 10);
+        torso.scale(1, 1, 0.62);
+        part(torso, shirt, 0, 1.28, 0);
+        const sh = new THREE.SphereGeometry(0.075, 8, 6);
+        for (const sx of [-1, 1]) {
+            part(sh, shirt, sx * 0.21, 1.50, 0);
+            const arm = part(limb(0.06, 0.05, 0.62), shirt, sx * 0.23, 1.52, 0,
+                             sx * (lying ? 0.55 : 0.10));
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin);
+            hand.position.y = -0.66;
+            arm.add(hand);
+        }
+        // neck, head, hair cap
+        part(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 8), skin, 0, 1.58, 0);
+        part(new THREE.SphereGeometry(0.105, 12, 10), skin, 0, 1.70, 0.01);
+        part(new THREE.SphereGeometry(0.112, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+             hair, 0, 1.71, -0.01);
+        const yaw = _hash01(`${e.id}:yaw`) * Math.PI * 2;
+        let outlineGeo, outlineY;
+        if (lying) {
+            // rotate -90 deg about x: the front (+z) faces up, the head
+            // points to -z; lift so the back rests on the ground
+            body.rotation.set(-PI_div_2, yaw, 0, 'YXZ');
+            body.position.y = 0.12 * k;
+            outlineGeo = new THREE.BoxGeometry(0.62 * k, 0.26 * k, height_m);
+            outlineGeo.translate(0, 0, -height_m / 2);
+            outlineGeo.rotateY(yaw);
+            outlineY = 0.13 * k;
+        } else {
+            body.rotation.y = yaw;
+            outlineGeo = new THREE.BoxGeometry(0.55 * k, height_m, 0.32 * k);
+            outlineY = height_m / 2;
+        }
+        body.name = `person_${pose}`;
+        group.add(body);
+        const fan = {
+            set transparent(v) { mats.forEach((m) => { m.transparent = v; }); },
+            set opacity(v) { mats.forEach((m) => { m.opacity = v; }); },
+            set needsUpdate(v) { mats.forEach((m) => { m.needsUpdate = v; }); },
+        };
+        return { mat: fan, outlineGeo, outlineY };
+    }
+
     _spawnEntity(e) {
         const spec = this.m_entitySpecs.get(e.id) || {};
         const cls = e.cls || spec.cls || 'object';
@@ -538,6 +627,10 @@ export class CWorldStreamScene extends CBaseScene {
         if (cls === 'pad' || cls === 'pad_aruco') {
             outlineGeo = this._spawnPad(group, e, spec, mat);
             outlineY = 0.05;
+        } else if (cls === 'person' && spec.pose) {
+            const size_m = spec.size_m || e.size_m || 0.5;
+            ({ mat: solidMat, outlineGeo, outlineY } = this._spawnPosedPerson(
+                group, e, spec.pose, size_m * PERSON_HEIGHT_PER_SIZE));
         } else if (cls === 'person') {
             const size_m = spec.size_m || e.size_m || 0.5;
             const url = PERSON_TEXTURE_URLS[
@@ -584,10 +677,15 @@ export class CWorldStreamScene extends CBaseScene {
             outline.rotation.x = -PI_div_2;
         // match the body's position inside the group
         outline.position.y = outlineY;
-        group.add(outline);
+        // SL-0265: in the camera farm a posed person carries no viewer
+        // chrome - the ring and outline would be in the frames YOLO
+        // reads and in the ID pass; they stay detached, state still works
+        const chrome = !(cls === 'person' && spec.pose
+                         && this.m_renderMode === 'cameras');
+        if (chrome) group.add(outline);
         const label = this._makeLabel(e.id, '#ffffff');
         label.position.y = 1.6;
-        group.add(label);
+        if (chrome) group.add(label);
         // status ring under the entity: grey unseen / green seen /
         // orange miss / red occluded
         const ring = new THREE.Mesh(
@@ -598,7 +696,7 @@ export class CWorldStreamScene extends CBaseScene {
             }));
         ring.rotation.x = -PI_div_2;
         ring.position.y = 0.03;
-        group.add(ring);
+        if (chrome) group.add(ring);
         this.world.v_scene.add(group);
         return {
             id: e.id, cls, mesh: group, label, ring, outline,
