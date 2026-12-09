@@ -35,7 +35,6 @@ const TARGET_RING_RADIUS_M = 5.0;
 /* SL-0263 clear zones: the world YAML is the truth, so the procedural
    green/desert decoration keeps out of these (metres) */
 const CLEAR_ENTITY_M = 15;              // around every truth entity
-const CLEAR_AREA_M = 10;                // around every world area polygon
 const CLEAR_OBSTACLE_M = 0;             // inside every obstacle polygon
 const CLEAR_MOVE_M = 2;                 // re-clear a moving entity after this
 
@@ -207,7 +206,9 @@ export class CWorldStreamScene extends CBaseScene {
 
         this._buildObstacles(msg.obstacles || []);
         this.m_physicsRig.fn_onHello(msg);
-        this._buildAreas(msg.areas || {});
+        // SL-0268: an area is a search outline for the viewer; in the
+        // camera farm it would paint a cyan line into the frames
+        if (this.m_renderMode !== 'cameras') this._buildAreas(msg.areas || {});
         this._clearGroundZones(msg);
         for (const e of (msg.entities || [])) {
             this.m_entitySpecs.set(e.id, e);
@@ -441,9 +442,10 @@ export class CWorldStreamScene extends CBaseScene {
 
     // ----------------------------------------------------- entities
 
-    /* SL-0263: hide the procedural decoration that reaches into a world
-       area (CLEAR_AREA_M) or an obstacle footprint - the world's own
-       canopy and building meshes stand there */
+    /* SL-0263: hide the procedural decoration that reaches into an
+       obstacle footprint - the world's own canopy and building meshes
+       stand there. SL-0268: a world area is a search outline, not a
+       thing on the ground, so its decoration stays */
     _clearGroundZones(msg) {
         if (!this.m_ground) return;
         const toXZ = (poly) => poly.map(([lat, lng]) => {
@@ -455,12 +457,7 @@ export class CWorldStreamScene extends CBaseScene {
             if (obs.poly && obs.poly.length >= 3)
                 n += this.m_ground.fn_clearPolygon(toXZ(obs.poly), CLEAR_OBSTACLE_M);
         }
-        for (const spec of Object.values(msg.areas || {})) {
-            const poly = spec && (spec.poly || spec.polygon);
-            if (Array.isArray(poly) && poly.length >= 3)
-                n += this.m_ground.fn_clearPolygon(toXZ(poly), CLEAR_AREA_M);
-        }
-        console.log(`[world] ${this.m_groundStyle} ground: ${n} props cleared for areas/obstacles`);
+        console.log(`[world] ${this.m_groundStyle} ground: ${n} props cleared for obstacles`);
     }
 
     /* SL-0263: keep the decoration CLEAR_ENTITY_M away from a truth

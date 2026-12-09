@@ -69,7 +69,7 @@ Every frame is a JSON object discriminated by `t`:
 | `origin` | `[lat, lng]` — the renderer's flat-earth anchor (`M_PER_DEG_LAT = 111320`) |
 | `epoch_unix_ms` | run epoch; `t_s` counts from here |
 | `obstacles`, `areas`, `trails`, `environment` | world geometry and conditions as authored (occluders, named regions, entity paths, visibility/wind) |
-| `entities[]` | every truth entity: `id`, `cls`, `size_m` |
+| `entities[]` | every truth entity: `id`, `cls`, `size_m`; `pose` (`standing` or `lying`) only when the world sets it - the renderer draws a posed person as a 3D body |
 | `units[]` | every unit: `name`, `sysid`, `block`; `camera`/`payload`/`collision_radius_m` only on units that have them |
 
 ## `tick` — 10 Hz truth
@@ -171,9 +171,12 @@ tent and grass tuft that reaches:
 
 - within 15 m of a truth entity (static entities on their first tick,
   moving entities while they move),
-- within 10 m of a world area polygon,
 - inside an obstacle footprint (the world draws its own canopy and
   building there).
+
+A world area is a search outline, not a thing on the ground, so the
+decoration inside an area stays. With `&render=cameras` the renderer
+does not draw the area outline, so the line is not in the camera frames.
 
 **ID pass.** Alpha cut-out foliage (grass, fronds) occludes only where
 its texture is opaque, on both faces, the same as in the colour frame.
