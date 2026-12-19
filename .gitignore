@@ -7,3 +7,4 @@ TODO
 publish.txt
 backend/public/assets/
 *.tgz
+__pycache__/
