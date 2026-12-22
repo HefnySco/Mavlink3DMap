@@ -97,6 +97,24 @@ File: `frontend/src/js/scenes/js_3d_real_blank.js`
 - `CFlatMapScene` and `C3DMapScene` read `import.meta.env.VITE_MAPBOX_ACCESS_TOKEN`.
 - Provide `.env` in the `frontend` with a valid token when using remote tiles.
 
+
+## World-Stream Entities
+
+`js_world_stream_scene.js` renders the dynamic entities in a
+`de.worldstream/1` stream. The stream hello gives each entity `id`,
+`cls`, `size_m` and optional geometry. Ticks give position, compass
+heading, climb angle and motion state.
+
+- `person`, `phone`, `car`, pads and clutter keep their class-specific
+  simple models.
+- `cls: bird` uses `frontend/src/js/world/bird_model.js`. It is a
+  low-poly 3D bird whose `size_m` is its wing span. The scene applies
+  altitude, heading and climb; the model flaps each wing at a stable
+  per-entity rate.
+- In `render=cameras` the bird has no viewer ring, outline or detection
+  marker. The camera frame then shows only the object a real camera
+  would see.
+
 ## Testing a New Scene
 - Start the app (`npm start` or `npm run devall`).
 - Use/extend the scene selection (e.g., URL param) to switch to your scene.

@@ -24,6 +24,7 @@ import { IslandWorld, fn_islandRequested } from '../world/island_world.js';
 import { GreenWorld } from '../world/green_world.js';
 import { DesertWorld } from '../world/desert_world.js';
 import { PhysicsRig } from '../world/physics_rig.js';
+import { fn_makeBirdModel, fn_animateBird } from '../world/bird_model.js';
 import { EVENTS as js_event } from '../js_eventList.js';
 import { js_eventEmitter } from '../js_eventEmitter.js';
 
@@ -84,6 +85,7 @@ const CLS_COLORS = {
     person: 0xe8873a,
     phone: 0x3ad2e8,
     car: 0x9aa4ad,
+    bird: 0x30363c,
     pad: 0xffffff,
     pad_aruco: 0xffffff,
     clutter: 0x888888,
@@ -266,6 +268,11 @@ export class CWorldStreamScene extends CBaseScene {
                 rec.prev.y + (rec.next.y - rec.prev.y) * a,
                 rec.prev.z + (rec.next.z - rec.prev.z) * a);
             rec.mesh.rotation.y = -rec.heading * Math.PI / 180.0;
+            if (rec.bird) {
+                rec.bird.group.rotation.x =
+                    -(rec.climb || 0) * Math.PI / 180.0;
+                fn_animateBird(rec.bird, now);
+            }
         }
     }
 
@@ -485,6 +492,7 @@ export class CWorldStreamScene extends CBaseScene {
         rec.t0 = now;
         rec.hasPos = true;
         rec.heading = e.heading_deg || 0;
+        rec.climb = e.climb_deg || 0;
         rec.moving = !!e.moving;
     }
 
@@ -621,9 +629,17 @@ export class CWorldStreamScene extends CBaseScene {
         const color = CLS_COLORS[cls] ?? 0xccbbaa;
         const mat = new THREE.MeshLambertMaterial({ color });
         let outlineGeo, outlineY, solidMat = mat;
+        let bird = null;
         if (cls === 'pad' || cls === 'pad_aruco') {
             outlineGeo = this._spawnPad(group, e, spec, mat);
             outlineY = 0.05;
+        } else if (cls === 'bird') {
+            const size_m = spec.size_m || e.size_m || 0.4;
+            bird = fn_makeBirdModel(e.id, size_m);
+            group.add(bird.group);
+            solidMat = bird.fade;
+            outlineGeo = bird.outlineGeo;
+            outlineY = 0;
         } else if (cls === 'person' && spec.pose) {
             const size_m = spec.size_m || e.size_m || 0.5;
             ({ mat: solidMat, outlineGeo, outlineY } = this._spawnPosedPerson(
@@ -676,9 +692,12 @@ export class CWorldStreamScene extends CBaseScene {
         outline.position.y = outlineY;
         // SL-0265: in the camera farm a posed person carries no viewer
         // chrome - the ring and outline would be in the frames YOLO
-        // reads and in the ID pass; they stay detached, state still works
-        const chrome = !(cls === 'person' && spec.pose
-                         && this.m_renderMode === 'cameras');
+        // reads and in the ID pass; they stay detached, state still works.
+        // A bird is a camera target too, so the same rule applies.
+        const no_camera_chrome =
+            (cls === 'person' && spec.pose) || cls === 'bird';
+        const chrome = !(no_camera_chrome &&
+                         this.m_renderMode === 'cameras');
         if (chrome) group.add(outline);
         const label = this._makeLabel(e.id, '#ffffff');
         label.position.y = 1.6;
@@ -697,9 +716,9 @@ export class CWorldStreamScene extends CBaseScene {
         this.world.v_scene.add(group);
         return {
             id: e.id, cls, mesh: group, label, ring, outline,
-            solidMat, prev: { x: 0, y: 0, z: 0 },
+            solidMat, bird, prev: { x: 0, y: 0, z: 0 },
             next: { x: 0, y: 0, z: 0 }, t0: 0, hasPos: false,
-            heading: 0, state: 'unseen'
+            heading: 0, climb: 0, state: 'unseen'
         };
     }
 
@@ -794,6 +813,12 @@ export class CWorldStreamScene extends CBaseScene {
     }
 
     _updateDetections(detections) {
+        // the render farm is the camera's eye: viewer overlay markers
+        // would sit on top of the truth entity in every frame
+        if (this.m_renderMode === 'cameras') {
+            for (const m of this.m_detectionMarkers) m.visible = false;
+            return;
+        }
         // one marker per reported detection position, pooled and
         // capped - newest at the tail
         while (this.m_detectionMarkers.length <
