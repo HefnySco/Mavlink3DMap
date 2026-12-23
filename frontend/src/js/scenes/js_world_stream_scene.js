@@ -237,8 +237,16 @@ export class CWorldStreamScene extends CBaseScene {
         if (!this.m_converter) return;
         this.m_physicsRig.fn_onTick(msg);
         const now = performance.now();
+        const seen = new Set();
         for (const e of (msg.entities || [])) {
+            seen.add(e.id);
             this._updateEntity(e, now);
+        }
+        for (const id of [...this.m_entities.keys()]) {
+            if (!seen.has(id)) this._removeEntity(id);
+        }
+        for (const id of [...this.m_entitySpecs.keys()]) {
+            if (!seen.has(id)) this._removeEntity(id);
         }
         this._updateClutter(msg.clutter || []);
         if (msg.overlay) {
@@ -494,6 +502,39 @@ export class CWorldStreamScene extends CBaseScene {
         rec.heading = e.heading_deg || 0;
         rec.climb = e.climb_deg || 0;
         rec.moving = !!e.moving;
+    }
+
+    /* Entity photo/board textures are cache-shared across instances;
+     * unlike the generic scene disposal this keeps material.map alive. */
+    _disposeEntityNode(node) {
+        if (!node) return;
+        if (node.traverse) {
+            node.traverse((child) => {
+                if (child.material?.dispose) child.material.dispose();
+                if (child.geometry?.dispose) child.geometry.dispose();
+            });
+        } else {
+            if (node.material?.dispose) node.material.dispose();
+            if (node.geometry?.dispose) node.geometry.dispose();
+        }
+    }
+
+    _removeEntity(id) {
+        const rec = this.m_entities.get(id);
+        if (rec) {
+            this.world.v_scene.remove(rec.mesh);
+            if (rec.label && rec.label.element)
+                rec.label.element.remove();
+            this._disposeEntityNode(rec.mesh);
+            this.m_entities.delete(id);
+        }
+        this.m_entitySpecs.delete(id);
+        this.m_clearedAt.delete(id);
+        const row = this.m_hudRows.get(id);
+        if (row) {
+            row.remove();
+            this.m_hudRows.delete(id);
+        }
     }
 
     /* Photo/board textures are shared across entities; each keeps its
